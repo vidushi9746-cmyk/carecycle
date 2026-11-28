@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "pnpm install",
-  "buildCommand": "pnpm exec vite build",
+  "buildCommand": "node scripts/migrate.mjs && pnpm exec vite build",
   "outputDirectory": "dist/public",
   "functions": { "api/index.ts": { "maxDuration": 60 } },
   "rewrites": [

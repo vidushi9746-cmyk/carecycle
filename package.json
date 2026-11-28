@@ -10,8 +10,8 @@
     "check": "tsc --noEmit",
     "format": "prettier --write .",
     "test": "vitest run",
-    "db:push": "drizzle-kit migrate",
-    "db:migrate": "drizzle-kit migrate",
+    "db:push": "node scripts/migrate.mjs",
+    "db:migrate": "node scripts/migrate.mjs",
     "dev:static": "vite --host 0.0.0.0 --port ${PORT:-3000} --strictPort",
     "build:static": "vite build",
     "db:generate": "drizzle-kit generate"

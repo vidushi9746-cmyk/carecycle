@@ -16,8 +16,8 @@ This branch (`vercel`) runs CareCycle without any Manus services:
 1. Import the GitHub repo in Vercel and set the production branch to `vercel` (or deploy with the CLI).
 2. Storage -> Create -> **Neon**, and connect it to the project. This adds `DATABASE_URL`.
 3. Add env vars: `JWT_SECRET`, `CRON_SECRET`, `AI_PROVIDER`, `AI_API_KEY` (optional `AI_MODEL`).
-4. Create the tables once: `vercel env pull .env.local && set -a && . ./.env.local && pnpm db:migrate`.
-5. Deploy. Check `https://<app>.vercel.app/api/health`.
+4. Redeploy. The build runs `scripts/migrate.mjs`, which creates/updates the tables automatically (it skips if no database is connected yet).
+5. Open `https://<app>.vercel.app/api/health` - it lists any missing setting under `missing`.
 
 ## Reminder frequency
 
