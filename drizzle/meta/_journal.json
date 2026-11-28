@@ -15,6 +15,13 @@
       "when": 1795881331515,
       "tag": "0001_naive_annihilus",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1795884811748,
+      "tag": "0002_nappy_wilson_fisk",
+      "breakpoints": true
     }
   ]
 }

@@ -3,8 +3,9 @@ import { RatePill } from "@/components/care/Adherence";
 import { Button } from "@/components/ui/button";
 import { trpc } from "@/lib/trpc";
 import { Loader2, Plus } from "lucide-react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { useEffect } from "react";
 
 const EMPTY = "/manus-storage/async-images/u5mQMKG6v7INQGgqqpBAyG/image-2.webp";
 
@@ -54,7 +55,10 @@ function Content() {
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <div className="eyebrow">{p.age ? `${p.age} yrs` : "Profile"} · {p.medCount} medicine{p.medCount === 1 ? "" : "s"}</div>
-                  <h2 className="mt-1 text-2xl font-medium">{p.name}</h2>
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <h2 className="text-2xl font-medium">{p.name}</h2>
+                    {p.role === "caregiver" && <span className="stamp text-primary">Shared with you</span>}
+                  </div>
                 </div>
                 <div className="text-right">
                   <RatePill rate={p.adherenceRate} />
@@ -86,5 +90,17 @@ function Content() {
 
 export default function AppHome() {
   const { isAuthenticated } = useAuth();
+  const [location, navigate] = useLocation();
+  useEffect(() => {
+    if (!isAuthenticated || location !== "/app") return;
+    try {
+      const token = localStorage.getItem("dosewise.pendingJoinToken");
+      if (!token) return;
+      localStorage.removeItem("dosewise.pendingJoinToken");
+      navigate(`/join/${encodeURIComponent(token)}`);
+    } catch {
+      // Ignore storage restrictions; the user can reopen the invite link manually.
+    }
+  }, [isAuthenticated, location, navigate]);
   return <AppShell>{isAuthenticated && <Content />}</AppShell>;
 }

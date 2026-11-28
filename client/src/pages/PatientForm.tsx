@@ -11,6 +11,7 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useLocation } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { LANGUAGES, type LanguageCode } from "@shared/languages";
 
 export type PatientDraft = {
   name: string;
@@ -20,6 +21,7 @@ export type PatientDraft = {
   notes: string;
   timezone: string;
   graceMinutes: number;
+  language: LanguageCode;
 };
 
 export function toPatientPayload(d: PatientDraft) {
@@ -31,6 +33,7 @@ export function toPatientPayload(d: PatientDraft) {
     notes: d.notes.trim() || null,
     timezone: d.timezone,
     graceMinutes: d.graceMinutes,
+    language: d.language || "en",
   };
 }
 
@@ -53,6 +56,7 @@ export function PatientProfileForm({
     notes: "",
     timezone: browserTimezone(),
     graceMinutes: 60,
+    language: "en",
     ...initial,
   });
   const zones = useMemo(timezoneList, []);
@@ -119,6 +123,21 @@ export function PatientProfileForm({
             </SelectContent>
           </Select>
         </div>
+      </div>
+      <div className="space-y-1.5">
+        <Label>Language for explanations &amp; status link</Label>
+        <Select value={d.language || "en"} onValueChange={v => set("language", v as LanguageCode)}>
+          <SelectTrigger className="w-full sm:max-w-sm">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {LANGUAGES.map(language => (
+              <SelectItem key={language.code} value={language.code}>
+                {language.native} · {language.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
       <div className="flex justify-end">
         <Button type="submit" disabled={busy || !d.name.trim()}>

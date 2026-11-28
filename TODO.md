@@ -15,3 +15,15 @@ Design: Apothecary Ledger — cream paper tones (#F3EBDD), ink-green accents (#2
 - [x] **Caregiver Alerts** — Automatic messages when a dose is missed or stock is running low (scheduled check + notification), so caregivers are told without opening the status link; in-app alert feed.
 
 Note: Caregiver Alerts push messages go to the project owner's Manus notifications (platform owner-notification channel). They run on the published site after the admin enables them in Settings. Every user sees all alerts in the in-app Alerts feed.
+
+## Round 2 improvements (requested: "do it for all except the one needing api key")
+
+- [x] **Reminders when the app is closed** — Installable on a phone home screen (web app manifest + service worker). Push notifications reach the device even when Dosewise is closed. Each reminder offers "Taken" and "Snooze 15 min"; snooze also works on in-app reminders. Missed-dose and low-stock caregiver alerts are also pushed to every caregiver's subscribed devices.
+- [x] **Flexible schedules** — Besides daily at fixed times: every N days, chosen weekdays, tapering doses (dose amount changes from given dates), and "as needed" medicines with a daily limit (logged when taken, never counted as missed). Stock, days-of-supply and adherence respect the schedule type.
+- [x] **Safety checks** — When medicines are scanned or added, Dosewise checks them against the person's allergies, conditions and other medicines and flags possible interactions or duplicates (with severity). Shown before scheduling a scanned prescription and in the cabinet, with a clear "informational only — confirm with a doctor or pharmacist" disclaimer.
+- [x] **Multiple caregivers** — Family members share one person's profile via an invite link; each logs doses with their own login, and history shows who logged each dose. Owner can remove caregivers; caregivers can leave.
+- [x] **Doctor visit report** — Printable/PDF-ready report: medicine list with schedules, 30-day adherence overall and per medicine, missed-dose patterns (time of day, weekday), recent missed doses, as-needed usage, and safety notes.
+- [x] **Better refill handling** — "Refilled" button adds a whole pack (pack size) in one tap; projected run-out date and "refill by" date; refill nudge appears the chosen number of days ahead of running out.
+- [x] **Multiple languages** — Per-person language. Medicine explanations, scan explanations and assistant replies use that language; the caregiver status link is translated and has a language switcher (English, Hindi, Bengali, Tamil, Telugu, Marathi, Spanish, French).
+- [x] **Voice input for the assistant** — Tap the mic, speak ("I took my morning pills"), and the transcription is sent to the assistant, which acts on it.
+- [x] **Caregiver acknowledgement** — On the shared status link, a missed dose has "I'm handling this" where a caregiver leaves their name and an optional note; the acknowledgement shows on the status link and in the app so others don't double up.

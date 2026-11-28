@@ -11,6 +11,7 @@ import {
   BookOpenCheck,
   CalendarCheck2,
   ChevronsUpDown,
+  FileText,
   Loader2,
   LogOut,
   MessageCircleHeart,
@@ -33,6 +34,7 @@ export function patientNav(id: number) {
     { href: `/p/${id}/adherence`, label: "Adherence", Icon: BookOpenCheck },
     { href: `/p/${id}/share`, label: "Share", Icon: Share2 },
     { href: `/p/${id}/profile`, label: "Profile", Icon: UserRound },
+    { href: `/p/${id}/report`, label: "Report", Icon: FileText },
   ];
 }
 
@@ -130,7 +132,7 @@ export function AppShell({ patientId, children }: { patientId?: number; children
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[17rem_1fr]">
       {/* Desktop rail */}
-      <aside className="sticky top-0 hidden h-screen flex-col gap-6 border-r bg-sidebar/80 px-4 py-6 backdrop-blur lg:flex">
+      <aside className="sticky top-0 hidden h-screen flex-col gap-6 border-r bg-sidebar/80 px-4 py-6 backdrop-blur lg:flex print:hidden">
         <Link href="/app" className="px-2">
           <Logo />
         </Link>
@@ -165,7 +167,7 @@ export function AppShell({ patientId, children }: { patientId?: number; children
       </aside>
 
       {/* Mobile top bar */}
-      <header className="sticky top-0 z-30 flex items-center gap-3 border-b bg-background/90 px-4 py-3 backdrop-blur lg:hidden">
+      <header className="sticky top-0 z-30 flex items-center gap-3 border-b bg-background/90 px-4 py-3 backdrop-blur lg:hidden print:hidden">
         <Link href="/app">
           <Logo compact />
         </Link>
@@ -185,7 +187,7 @@ export function AppShell({ patientId, children }: { patientId?: number; children
 
       {/* Mobile bottom nav */}
       {nav.length > 0 && (
-        <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t bg-card/95 backdrop-blur lg:hidden">
+        <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t bg-card/95 backdrop-blur lg:hidden print:hidden">
           {nav.slice(0, 6).map(n => (
             <Link
               key={n.href}

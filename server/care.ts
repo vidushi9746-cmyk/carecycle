@@ -1,10 +1,17 @@
 import { TRPCError } from "@trpc/server";
-import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lte, or, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 import { nanoid } from "nanoid";
 import {
+  acknowledgements,
   alerts,
   appSettings,
+  doseReminders,
+  patientMembers,
+  pushSubscriptions,
+  users,
+  type SafetyReport,
+  type TaperStep,
   chatMessages,
   doseLogs,
   medications,
@@ -18,6 +25,8 @@ import { getDb } from "./db";
 import {
   adherenceBreakdown,
   buildDoses,
+  doseOn,
+  isScheduledOn,
   normalizeTimes,
   scheduledInstant,
   stockInfo,
@@ -32,9 +41,33 @@ export async function db() {
 
 /* ------------------------------ Patients ------------------------------ */
 
-export async function listPatients(ownerId: number) {
+/** Patients the user owns or helps care for. */
+export async function listPatients(userId: number) {
   const d = await db();
-  return d.select().from(patients).where(eq(patients.ownerId, ownerId)).orderBy(asc(patients.createdAt));
+  const memberOf = await d.select({ id: patientMembers.patientId }).from(patientMembers).where(eq(patientMembers.userId, userId));
+  const ids = memberOf.map(m => m.id);
+  return d
+    .select()
+    .from(patients)
+    .where(ids.length ? or(eq(patients.ownerId, userId), inArray(patients.id, ids)) : eq(patients.ownerId, userId))
+    .orderBy(asc(patients.createdAt));
+}
+
+/** A patient the user owns or is a caregiver for; `role` tells which. */
+export async function getPatientFor(userId: number, patientId: number): Promise<Patient & { role: "owner" | "caregiver" }> {
+  const d = await db();
+  const rows = await d.select().from(patients).where(eq(patients.id, patientId)).limit(1);
+  const p = rows[0];
+  if (p && p.ownerId === userId) return { ...p, role: "owner" };
+  if (p) {
+    const m = await d
+      .select({ id: patientMembers.id })
+      .from(patientMembers)
+      .where(and(eq(patientMembers.patientId, patientId), eq(patientMembers.userId, userId)))
+      .limit(1);
+    if (m[0]) return { ...p, role: "caregiver" };
+  }
+  throw new TRPCError({ code: "NOT_FOUND", message: "Patient not found" });
 }
 
 export async function getOwnedPatient(ownerId: number, patientId: number): Promise<Patient> {
@@ -56,6 +89,7 @@ export type PatientInput = {
   notes?: string | null;
   timezone: string;
   graceMinutes?: number;
+  language?: string;
 };
 
 export async function createPatient(ownerId: number, input: PatientInput) {
@@ -64,16 +98,20 @@ export async function createPatient(ownerId: number, input: PatientInput) {
   return getOwnedPatient(ownerId, Number(res.insertId));
 }
 
-export async function updatePatient(ownerId: number, patientId: number, input: Partial<PatientInput>) {
-  await getOwnedPatient(ownerId, patientId);
+export async function updatePatient(userId: number, patientId: number, input: Partial<PatientInput>) {
+  await getPatientFor(userId, patientId);
   const d = await db();
   await d.update(patients).set(input).where(eq(patients.id, patientId));
-  return getOwnedPatient(ownerId, patientId);
+  return getPatientFor(userId, patientId);
 }
 
 export async function deletePatient(ownerId: number, patientId: number) {
   await getOwnedPatient(ownerId, patientId);
   const d = await db();
+  const medIds = (await d.select({ id: medications.id }).from(medications).where(eq(medications.patientId, patientId))).map(m => m.id);
+  if (medIds.length) await d.delete(doseReminders).where(inArray(doseReminders.medicationId, medIds));
+  await d.delete(acknowledgements).where(eq(acknowledgements.patientId, patientId));
+  await d.delete(patientMembers).where(eq(patientMembers.patientId, patientId));
   await d.delete(doseLogs).where(eq(doseLogs.patientId, patientId));
   await d.delete(medications).where(eq(medications.patientId, patientId));
   await d.delete(chatMessages).where(eq(chatMessages.patientId, patientId));
@@ -82,12 +120,12 @@ export async function deletePatient(ownerId: number, patientId: number) {
   await d.delete(patients).where(eq(patients.id, patientId));
 }
 
-export async function setSharing(ownerId: number, patientId: number, mode: "enable" | "regenerate" | "disable") {
-  await getOwnedPatient(ownerId, patientId);
+export async function setSharing(userId: number, patientId: number, mode: "enable" | "regenerate" | "disable") {
+  await getPatientFor(userId, patientId);
   const d = await db();
   const token = mode === "disable" ? null : nanoid(24);
   await d.update(patients).set({ shareToken: token }).where(eq(patients.id, patientId));
-  return getOwnedPatient(ownerId, patientId);
+  return getPatientFor(userId, patientId);
 }
 
 export async function getPatientByShareToken(token: string) {
@@ -130,6 +168,12 @@ export type MedicationInput = {
   refillThresholdDays?: number;
   active?: boolean;
   sourceScanId?: number | null;
+  scheduleType?: "daily" | "interval" | "weekly" | "as_needed";
+  intervalDays?: number;
+  weekdays?: number[] | null;
+  taperSteps?: TaperStep[] | null;
+  maxPerDay?: number | null;
+  packSize?: number | null;
 };
 
 function toRow(input: Partial<MedicationInput>): Partial<InsertMedication> {
@@ -137,6 +181,10 @@ function toRow(input: Partial<MedicationInput>): Partial<InsertMedication> {
   for (const [k, v] of Object.entries(input)) {
     if (v === undefined) continue;
     if (k === "dosePerIntake" || k === "stockQuantity") (row as any)[k] = String(v);
+    else if (k === "packSize") row.packSize = v === null ? null : String(v);
+    else if (k === "weekdays") row.weekdays = v === null ? null : Array.from(new Set(v as number[])).filter(n => n >= 1 && n <= 7).sort();
+    else if (k === "taperSteps")
+      row.taperSteps = v === null ? null : [...(v as TaperStep[])].sort((a, b) => a.startDate.localeCompare(b.startDate));
     else if (k === "times") row.times = normalizeTimes(v as string[]);
     else if ((k === "startDate" || k === "endDate") && v === "") (row as any)[k] = null;
     else (row as any)[k] = v;
@@ -163,6 +211,8 @@ export async function deleteMedication(patientId: number, medicationId: number) 
   await getMedication(patientId, medicationId);
   const d = await db();
   await d.delete(doseLogs).where(eq(doseLogs.medicationId, medicationId));
+  await d.delete(doseReminders).where(eq(doseReminders.medicationId, medicationId));
+  await d.delete(acknowledgements).where(eq(acknowledgements.medicationId, medicationId));
   await d.delete(medications).where(eq(medications.id, medicationId));
 }
 
@@ -182,8 +232,27 @@ export async function dosesForRange(patient: Patient, fromDate: string, toDate: 
   const medList = meds ?? (await listMedications(patient.id));
   const from = DateTime.fromISO(fromDate, { zone: tz }).startOf("day").toJSDate();
   const to = DateTime.fromISO(toDate, { zone: tz }).endOf("day").toJSDate();
-  const logs = await logsBetween(patient.id, from, to);
-  return buildDoses({ patient, meds: medList, logs, fromDate, toDate });
+  const d = await db();
+  const [logs, acks, snoozes] = await Promise.all([
+    logsBetween(patient.id, from, to),
+    d
+      .select()
+      .from(acknowledgements)
+      .where(and(eq(acknowledgements.patientId, patient.id), gte(acknowledgements.scheduledFor, from), lte(acknowledgements.scheduledFor, to))),
+    medList.length
+      ? d
+          .select()
+          .from(doseReminders)
+          .where(
+            and(
+              inArray(doseReminders.medicationId, medList.map(m => m.id)),
+              gte(doseReminders.scheduledFor, from),
+              lte(doseReminders.scheduledFor, to)
+            )
+          )
+      : Promise.resolve([]),
+  ]);
+  return buildDoses({ patient, meds: medList, logs, fromDate, toDate, extras: { acks, snoozes } });
 }
 
 export async function todaySchedule(patient: Patient) {
@@ -221,6 +290,7 @@ export async function logDose(opts: {
   scheduledFor: Date;
   status: "taken" | "skipped" | "clear";
   source?: string;
+  by?: { userId: number | null; name: string | null };
 }) {
   const { patient, medicationId, status } = opts;
   const med = await getMedication(patient.id, medicationId);
@@ -247,7 +317,8 @@ export async function logDose(opts: {
   let deducted = 0;
   if (status === "taken") {
     const fresh = await getMedication(patient.id, medicationId);
-    deducted = Math.min(Number(med.dosePerIntake), Math.max(0, Number(fresh.stockQuantity)));
+    const localDate = DateTime.fromJSDate(scheduledFor).setZone(patient.timezone).toISODate()!;
+    deducted = Math.min(doseOn(med, localDate), Math.max(0, Number(fresh.stockQuantity)));
     if (deducted > 0) {
       await d
         .update(medications)
@@ -262,6 +333,8 @@ export async function logDose(opts: {
     status,
     stockDeducted: String(deducted),
     source: opts.source ?? "app",
+    loggedByUserId: opts.by?.userId ?? null,
+    loggedByName: opts.by?.name?.slice(0, 120) ?? null,
   });
   return { status };
 }
@@ -427,11 +500,168 @@ export function slotProblem(patient: Patient, med: Medication, at: DateTime): st
   const local = at.setZone(patient.timezone);
   const time = local.toFormat("HH:mm");
   const date = local.toISODate()!;
+  if (med.scheduleType === "as_needed") return `${med.name} is taken as needed — log it with "Took a dose"`;
   if (!med.times.includes(time)) return `${med.name} has no scheduled ${time} dose`;
+  if (!isScheduledOn(med, date, patient.timezone)) return `${med.name} isn't scheduled on ${date}`;
   if (local.second !== 0 || local.millisecond !== 0) return "Dose time must be an exact scheduled slot";
   if (med.startDate && date < med.startDate) return `${med.name} starts on ${med.startDate}`;
   if (med.endDate && date > med.endDate) return `${med.name} ended on ${med.endDate}`;
   if (local < DateTime.fromJSDate(med.createdAt).minus({ days: 1 }).startOf("day")) return "That dose is from before this medicine was added";
   if (local > DateTime.now().plus({ hours: 12 })) return "You can only log doses up to 12 hours ahead";
   return null;
+}
+
+/* ------------------------- As-needed, snooze, ack ------------------------- */
+
+/** Log an as-needed dose taken now, enforcing the daily maximum. */
+export async function logAsNeeded(patient: Patient, med: Medication, by: { userId: number | null; name: string | null }, source = "app") {
+  if (med.scheduleType !== "as_needed") throw new TRPCError({ code: "BAD_REQUEST", message: `${med.name} has a fixed schedule` });
+  const tz = patient.timezone;
+  const today = todayIn(tz);
+  const todays = (await dosesForRange(patient, today, today, [med])).filter(d => d.prn && d.status === "taken");
+  if (med.maxPerDay && todays.length >= med.maxPerDay) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: `Daily limit reached: ${med.name} is up to ${med.maxPerDay} a day` });
+  }
+  let at = new Date(Math.floor(Date.now() / 60000) * 60000);
+  const taken = new Set(todays.map(d => new Date(d.scheduledFor).getTime()));
+  while (taken.has(at.getTime())) at = new Date(at.getTime() + 60000);
+  await logDose({ patient, medicationId: med.id, scheduledFor: at, status: "taken", source, by });
+  return { scheduledFor: at.toISOString(), usedToday: todays.length + 1 };
+}
+
+/** Undo an as-needed log by its instant. */
+export async function clearAsNeeded(patient: Patient, med: Medication, scheduledFor: Date) {
+  return logDose({ patient, medicationId: med.id, scheduledFor, status: "clear" });
+}
+
+export async function snoozeDose(medicationId: number, scheduledFor: Date, minutes: number) {
+  const d = await db();
+  const at = new Date(Math.round(scheduledFor.getTime() / 60000) * 60000);
+  const until = new Date(Date.now() + minutes * 60000);
+  await d
+    .insert(doseReminders)
+    .values({ medicationId, scheduledFor: at, snoozedUntil: until })
+    .onDuplicateKeyUpdate({ set: { snoozedUntil: until } });
+  return until;
+}
+
+/** Atomically claim the right to push a reminder for this dose now. */
+export async function claimReminderPush(medicationId: number, scheduledFor: Date) {
+  const d = await db();
+  const at = new Date(Math.round(scheduledFor.getTime() / 60000) * 60000);
+  const now = new Date();
+  const [ins] = await d.execute(
+    sql`INSERT IGNORE INTO dose_reminders (medicationId, scheduledFor, lastPushedAt) VALUES (${medicationId}, ${at}, ${now})`
+  );
+  if ((ins as any).affectedRows === 1) return true;
+  // Re-push once after a snooze ends.
+  const [upd] = await d.execute(
+    sql`UPDATE dose_reminders SET lastPushedAt = ${now} WHERE medicationId = ${medicationId} AND scheduledFor = ${at}
+        AND snoozedUntil IS NOT NULL AND snoozedUntil <= ${now} AND (lastPushedAt IS NULL OR lastPushedAt < snoozedUntil)`
+  );
+  return (upd as any).affectedRows === 1;
+}
+
+export async function acknowledgeDose(patient: Patient, medicationId: number, scheduledFor: Date, name: string, note: string | null) {
+  const d = await db();
+  const at = new Date(Math.round(scheduledFor.getTime() / 60000) * 60000);
+  await d
+    .insert(acknowledgements)
+    .values({ patientId: patient.id, medicationId, scheduledFor: at, name, note })
+    .onDuplicateKeyUpdate({ set: { name, note, createdAt: new Date() } });
+}
+
+/* ------------------------------ Refills ------------------------------- */
+
+export async function refillMedication(patientId: number, medicationId: number, quantity: number) {
+  const med = await getMedication(patientId, medicationId);
+  return updateMedication(patientId, medicationId, { stockQuantity: Math.max(0, Number(med.stockQuantity) + quantity) });
+}
+
+/* ------------------------------- Safety ------------------------------- */
+
+export async function saveSafetyReport(patientId: number, report: SafetyReport) {
+  const d = await db();
+  await d.update(patients).set({ safetyReport: report, safetyCheckedAt: new Date() }).where(eq(patients.id, patientId));
+}
+
+/* ------------------------------ Members ------------------------------- */
+
+export async function memberUserIds(patient: Patient) {
+  const d = await db();
+  const rows = await d.select({ userId: patientMembers.userId }).from(patientMembers).where(eq(patientMembers.patientId, patient.id));
+  return Array.from(new Set([patient.ownerId, ...rows.map(r => r.userId)]));
+}
+
+export async function listMembers(patient: Patient) {
+  const d = await db();
+  const rows = await d
+    .select({ userId: patientMembers.userId, joinedAt: patientMembers.createdAt, name: users.name, email: users.email })
+    .from(patientMembers)
+    .leftJoin(users, eq(users.id, patientMembers.userId))
+    .where(eq(patientMembers.patientId, patient.id));
+  const owner = (await d.select({ name: users.name, email: users.email }).from(users).where(eq(users.id, patient.ownerId)).limit(1))[0];
+  return [
+    { userId: patient.ownerId, role: "owner" as const, name: owner?.name ?? null, email: owner?.email ?? null, joinedAt: patient.createdAt },
+    ...rows.map(r => ({ ...r, role: "caregiver" as const })),
+  ];
+}
+
+export async function setInvite(patientId: number, mode: "enable" | "regenerate" | "disable") {
+  const d = await db();
+  const current = (await d.select({ t: patients.inviteToken }).from(patients).where(eq(patients.id, patientId)).limit(1))[0]?.t;
+  const token = mode === "disable" ? null : mode === "enable" && current ? current : nanoid(24);
+  await d.update(patients).set({ inviteToken: token }).where(eq(patients.id, patientId));
+  return token;
+}
+
+export async function getPatientByInvite(token: string) {
+  const d = await db();
+  const rows = await d.select().from(patients).where(eq(patients.inviteToken, token)).limit(1);
+  return rows[0] ?? null;
+}
+
+export async function addMember(patient: Patient, userId: number) {
+  if (patient.ownerId === userId) return;
+  const d = await db();
+  await d.insert(patientMembers).values({ patientId: patient.id, userId }).onDuplicateKeyUpdate({ set: { userId } });
+}
+
+export async function removeMember(patientId: number, userId: number) {
+  const d = await db();
+  await d.delete(patientMembers).where(and(eq(patientMembers.patientId, patientId), eq(patientMembers.userId, userId)));
+}
+
+/* ---------------------------- Push storage ---------------------------- */
+
+export async function savePushSubscription(userId: number, sub: { endpoint: string; p256dh: string; auth: string; userAgent?: string | null }) {
+  const d = await db();
+  await d
+    .insert(pushSubscriptions)
+    .values({ userId, ...sub, userAgent: sub.userAgent?.slice(0, 255) ?? null })
+    .onDuplicateKeyUpdate({ set: { userId, p256dh: sub.p256dh, auth: sub.auth } });
+}
+
+export async function deletePushSubscription(endpoint: string, userId?: number) {
+  const d = await db();
+  await d
+    .delete(pushSubscriptions)
+    .where(userId === undefined ? eq(pushSubscriptions.endpoint, endpoint) : and(eq(pushSubscriptions.endpoint, endpoint), eq(pushSubscriptions.userId, userId)));
+}
+
+export async function pushSubscriptionsFor(userIds: number[]) {
+  if (!userIds.length) return [];
+  const d = await db();
+  return d.select().from(pushSubscriptions).where(inArray(pushSubscriptions.userId, userIds));
+}
+
+export async function claimAlertPush(alertId: number) {
+  const d = await db();
+  const [res] = await d.execute(sql`UPDATE alerts SET pushed = true WHERE id = ${alertId} AND pushed = false`);
+  return (res as any).affectedRows === 1;
+}
+
+export async function getUser(userId: number) {
+  const d = await db();
+  return (await d.select().from(users).where(eq(users.id, userId)).limit(1))[0] ?? null;
 }

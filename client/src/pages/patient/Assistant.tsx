@@ -3,7 +3,8 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
-import { ArrowUp, CheckCircle2, Eraser, Loader2 } from "lucide-react";
+import { useVoiceRecorder } from "@/hooks/useVoiceRecorder";
+import { ArrowUp, CheckCircle2, Eraser, Loader2, Mic, Square, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Streamdown } from "streamdown";
@@ -44,6 +45,13 @@ export default function Assistant({ patientId }: { patientId: number }) {
     },
     onSettled: () => setPending(null),
   });
+  const transcribe = trpc.assistant.transcribe.useMutation({
+    onSuccess: r => submit(r.text),
+    onError: e => toast.error(e.message),
+  });
+  const voice = useVoiceRecorder(a => transcribe.mutate({ patientId, audioBase64: a.base64, mimeType: a.mimeType }));
+  const startVoice = () =>
+    voice.start().catch(() => toast.error("Couldn't use the microphone. Allow mic access for this site and try again."));
   const clear = trpc.assistant.clear.useMutation({ onSuccess: () => utils.assistant.history.invalidate({ patientId }) });
 
   const messages: Msg[] = [...(history.data ?? []), ...(pending ? [pending] : [])];
@@ -131,6 +139,34 @@ export default function Assistant({ patientId }: { patientId: number }) {
             submit(text);
           }}
         >
+          {voice.supported && (
+            <Button
+              type="button"
+              size="icon"
+              variant={voice.recording ? "destructive" : "outline"}
+              className="h-11 w-11 shrink-0"
+              onClick={voice.recording ? voice.stop : startVoice}
+              disabled={transcribe.isPending || send.isPending}
+              aria-label={voice.recording ? "Stop recording and send" : "Speak to the assistant"}
+              title={voice.recording ? "Stop and send" : "Speak instead of typing"}
+            >
+              {transcribe.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : voice.recording ? <Square className="h-4 w-4" /> : <Mic className="h-5 w-5" />}
+            </Button>
+          )}
+          {voice.recording ? (
+            <div className="flex min-h-11 flex-1 items-center gap-3 rounded-md border border-missed/40 bg-missed/5 px-3 text-sm">
+              <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-missed" />
+              <span className="flex-1">Listening… speak naturally, then tap stop.</span>
+              <span className="font-mono text-xs text-muted-foreground">
+                {Math.floor(voice.elapsed / 60000)}:{String(Math.floor((voice.elapsed % 60000) / 1000)).padStart(2, "0")} / 2:00
+              </span>
+              <button type="button" onClick={voice.cancel} className="text-muted-foreground hover:text-ink" aria-label="Cancel recording">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          ) : transcribe.isPending ? (
+            <div className="flex min-h-11 flex-1 items-center rounded-md border bg-card px-3 text-sm text-muted-foreground">Turning your voice into text…</div>
+          ) : (
           <Textarea
             value={text}
             onChange={e => setText(e.target.value)}
@@ -144,6 +180,7 @@ export default function Assistant({ patientId }: { patientId: number }) {
             placeholder="e.g. Mum took her 9 pm metformin"
             className="max-h-40 min-h-11 resize-none bg-card"
           />
+          )}
           <Button type="submit" size="icon" className="h-11 w-11 shrink-0" disabled={!text.trim() || send.isPending} aria-label="Send">
             <ArrowUp className="h-5 w-5" />
           </Button>

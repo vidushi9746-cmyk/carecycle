@@ -7,6 +7,8 @@ import superjson from "superjson";
 import App from "./App";
 import { startLogin } from "./const";
 import "./index.css";
+import { registerServiceWorker } from "./lib/pwa";
+registerServiceWorker();
 
 const queryClient = new QueryClient();
 

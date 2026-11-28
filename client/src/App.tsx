@@ -14,6 +14,7 @@ const PatientPages = lazy(() => import("./pages/PatientPages"));
 const Alerts = lazy(() => import("./pages/Alerts"));
 const SettingsPage = lazy(() => import("./pages/Settings"));
 const Status = lazy(() => import("./pages/Status"));
+const Join = lazy(() => import("./pages/Join"));
 
 function Fallback() {
   return (
@@ -30,6 +31,7 @@ function Router() {
         <Route path="/" component={Landing} />
         <Route path="/app" component={AppHome} />
         <Route path="/new" component={PatientForm} />
+        <Route path="/join/:token" component={Join} />
         <Route path="/alerts" component={Alerts} />
         <Route path="/settings" component={SettingsPage} />
         <Route path="/status/:token" component={Status} />

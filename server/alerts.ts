@@ -8,11 +8,12 @@ import { ENV } from "./_core/env";
 import { createHeartbeatJob, deleteHeartbeatJob } from "./_core/heartbeat";
 import { notifyOwner } from "./_core/notification";
 import * as care from "./care";
+import { runAlertPushSweep, runReminderSweep } from "./push";
 
 export const ALERTS_PATH = "/api/scheduled/caregiver-alerts";
 export const ALERTS_TASK_KEY = "alerts.heartbeatTaskUid";
-/** Every 10 minutes (UTC, 6-field cron). */
-export const ALERTS_CRON = "0 */10 * * * *";
+/** Every 5 minutes (UTC, 6-field cron) — the platform minimum. */
+export const ALERTS_CRON = "0 */5 * * * *";
 
 async function verifyCronCaller(req: Request): Promise<string | null> {
   const token = parseCookie(req.headers.cookie ?? "")["app_session_id"];
@@ -88,7 +89,9 @@ export function registerScheduledRoutes(app: Express) {
       if (!taskUid) return res.status(401).json({ error: "unauthorized" });
       const expected = await care.getSetting(ALERTS_TASK_KEY);
       if (!expected || expected !== taskUid) return res.status(200).json({ skipped: "unknown task" });
-      const result = await runAlertSweep();
+      const reminders = await runReminderSweep().catch(e => ({ error: String(e) }));
+      const devicePush = await runAlertPushSweep().catch(e => ({ error: String(e) }));
+      const result = { ...(await runAlertSweep()), reminders, devicePush };
       await care.setSetting("alerts.lastRunAt", DateTime.now().toISO());
       res.json({ ok: true, ...result });
     } catch (e) {

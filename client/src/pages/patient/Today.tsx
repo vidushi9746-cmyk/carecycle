@@ -6,7 +6,7 @@ import { useNotificationPermission } from "@/hooks/useReminders";
 import { fmtDate, relative } from "@/lib/format";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
-import { BellRing, Loader2, MessageCircleHeart, Plus, ScanLine, TriangleAlert } from "lucide-react";
+import { BellRing, Loader2, MessageCircleHeart, Pill, Plus, ScanLine, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Link } from "wouter";
@@ -29,12 +29,74 @@ export function useLogDose(patientId: number) {
     setPendingKey(doseKey(d));
     m.mutate({ patientId, medicationId: d.medicationId, scheduledFor: d.scheduledFor, status });
   };
-  return { log, pendingKey };
+  const snoozeM = trpc.doses.snooze.useMutation({
+    onSuccess: () => {
+      toast("Snoozed for 15 minutes");
+      utils.patients.overview.invalidate({ patientId });
+      utils.doses.due.invalidate();
+    },
+    onError: e => toast.error(e.message),
+  });
+  const snooze = (d: TimelineDose) => snoozeM.mutate({ patientId, medicationId: d.medicationId, scheduledFor: d.scheduledFor, minutes: 15 });
+  return { log, pendingKey, snooze };
+}
+type PrnMed = { id: number; name: string; strength: string | null; dose: string; maxPerDay: number | null; scheduleType: string; active: boolean };
+/** One-tap logging for as-needed (PRN) medicines, with today's count against the daily limit. */
+function AsNeededPanel({ patientId, meds, todayDoses }: { patientId: number; meds: PrnMed[]; todayDoses: TimelineDose[] }) {
+  const utils = trpc.useUtils();
+  const [busy, setBusy] = useState<number | null>(null);
+  const m = trpc.doses.logAsNeeded.useMutation({
+    onSuccess: (r, v) => {
+      const med = meds.find(x => x.id === v.medicationId);
+      toast.success(`Logged ${med?.name ?? "dose"}${med?.maxPerDay ? ` · ${r.usedToday} of ${med.maxPerDay} today` : ""}`);
+    },
+    onError: e => toast.error(e.message),
+    onSettled: () => {
+      setBusy(null);
+      utils.patients.overview.invalidate({ patientId });
+      utils.meds.list.invalidate({ patientId });
+    },
+  });
+  const prn = meds.filter(x => x.active && x.scheduleType === "as_needed");
+  if (!prn.length) return null;
+  return (
+    <div className="rx-label p-4 sm:p-6">
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="text-xl font-medium">As needed</h2>
+        <span className="eyebrow">Tap when a dose is taken</span>
+      </div>
+      <div className="divide-y">
+        {prn.map(med => {
+          const used = todayDoses.filter(d => d.medicationId === med.id && (d as { prn?: boolean }).prn && d.status === "taken");
+          const atLimit = !!med.maxPerDay && used.length >= med.maxPerDay;
+          const last = used.map(d => d.scheduledFor).sort().at(-1);
+          return (
+            <div key={med.id} className="flex flex-wrap items-center gap-3 py-3">
+              <Pill className="h-4 w-4 shrink-0 text-primary" />
+              <div className="min-w-0 flex-1">
+                <div className="font-medium">
+                  {med.name} {med.strength && <span className="font-normal text-muted-foreground">{med.strength}</span>}
+                </div>
+                <div className="font-mono text-xs text-muted-foreground">
+                  {med.dose} · {used.length}
+                  {med.maxPerDay ? ` of ${med.maxPerDay}` : ""} today{last ? ` · last ${fmtDate(last, "h:mm a")}` : ""}
+                </div>
+              </div>
+              <Button size="sm" variant={atLimit ? "outline" : "default"} disabled={atLimit || busy === med.id} onClick={() => { setBusy(med.id); m.mutate({ patientId, medicationId: med.id }); }}>
+                {busy === med.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+                {atLimit ? "Daily limit reached" : "Took a dose"}
+              </Button>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 export default function Today({ patientId }: { patientId: number }) {
   const q = trpc.patients.overview.useQuery({ patientId }, { refetchInterval: 60_000 });
-  const { log, pendingKey } = useLogDose(patientId);
+  const { log, pendingKey, snooze } = useLogDose(patientId);
   const { perm, request } = useNotificationPermission();
 
   if (q.isLoading) return <PageBody><Loader2 className="h-5 w-5 animate-spin text-primary" /></PageBody>;
@@ -45,7 +107,8 @@ export default function Today({ patientId }: { patientId: number }) {
       </PageBody>
     );
 
-  const { patient, todayDoses, refillNudges, stock, adherence, alerts, today, meds } = q.data;
+  const { patient, todayDoses: allToday, refillNudges, stock, adherence, alerts, today, meds } = q.data;
+  const todayDoses = allToday.filter(d => !(d as { prn?: boolean }).prn);
   const taken = todayDoses.filter(d => d.status === "taken").length;
   const missed = todayDoses.filter(d => d.status === "missed").length;
   const due = todayDoses.filter(d => d.status === "due").length;
@@ -89,7 +152,7 @@ export default function Today({ patientId }: { patientId: number }) {
               <span className="eyebrow">Missed after {patient.graceMinutes} min</span>
             </div>
             {todayDoses.length ? (
-              <DoseTimeline doses={todayDoses} onLog={log} pendingKey={pendingKey} />
+              <DoseTimeline doses={todayDoses} onLog={log} onSnooze={snooze} pendingKey={pendingKey} />
             ) : (
               <div className="py-10 text-center">
                 <p className="text-muted-foreground">

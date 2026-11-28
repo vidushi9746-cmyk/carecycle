@@ -11,8 +11,10 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import Members from "@/components/care/Members";
 import { trpc } from "@/lib/trpc";
 import { PatientProfileForm, toPatientPayload } from "@/pages/PatientForm";
+import type { LanguageCode } from "@shared/languages";
 import { Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useLocation } from "wouter";
@@ -52,12 +54,14 @@ export default function Profile({ patientId }: { patientId: number }) {
             notes: p.notes ?? "",
             timezone: p.timezone,
             graceMinutes: p.graceMinutes,
+            language: (p.language as LanguageCode) ?? "en",
           }}
           submitLabel="Save profile"
           busy={update.isPending}
           onSubmit={d => update.mutate({ patientId, data: toPatientPayload(d) })}
         />
-        <div className="max-w-2xl rounded-md border border-missed/30 p-5">
+        <Members patientId={patientId} />
+        {p.role === "owner" && <div className="max-w-2xl rounded-md border border-missed/30 p-5">
           <h2 className="text-lg font-medium">Delete this profile</h2>
           <p className="mt-1 text-sm text-muted-foreground">Removes all medicines, dose history, scans, chat and the status link for {p.name}. This can't be undone.</p>
           <AlertDialog>
@@ -79,7 +83,7 @@ export default function Profile({ patientId }: { patientId: number }) {
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
-        </div>
+        </div>}
       </PageBody>
     </>
   );
