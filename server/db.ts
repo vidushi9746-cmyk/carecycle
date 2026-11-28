@@ -115,6 +115,12 @@ export async function upsertUser(user: InsertUser): Promise<void> {
     await db.insert(users).values(values).onDuplicateKeyUpdate({
       set: updateSet,
     });
+
+    // The first account becomes the app admin (receives caregiver push alerts).
+    const admins = await db.select({ id: users.id }).from(users).where(eq(users.role, "admin")).limit(1);
+    if (admins.length === 0) {
+      await db.update(users).set({ role: "admin" }).where(eq(users.openId, user.openId));
+    }
   } catch (error) {
     console.error("[Database] Failed to upsert user:", error);
     throw error;

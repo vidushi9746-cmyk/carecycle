@@ -30,6 +30,7 @@ export type Message = {
   content: MessageContent | MessageContent[];
   name?: string;
   tool_call_id?: string;
+  tool_calls?: ToolCall[];
 };
 
 export type Tool = {
@@ -155,6 +156,12 @@ const normalizeMessage = (message: Message) => {
     };
   }
 
+  if (role === "assistant" && message.tool_calls?.length) {
+    const text = ensureArray(message.content)
+      .map(part => (typeof part === "string" ? part : part.type === "text" ? part.text : ""))
+      .join("");
+    return { role, name, content: text || null, tool_calls: message.tool_calls };
+  }
   const contentParts = ensureArray(message.content).map(normalizeContentPart);
 
   // If there's only text content, collapse to a single string for compatibility
