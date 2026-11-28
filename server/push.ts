@@ -22,7 +22,7 @@ export async function getVapid() {
     // Re-read in case another instance won the race.
     vapid = JSON.parse((await care.getSetting("push.vapid")) ?? JSON.stringify(keys));
   }
-  webpush.setVapidDetails("mailto:alerts@dosewise.app", vapid!.publicKey, vapid!.privateKey);
+  webpush.setVapidDetails("mailto:alerts@carecycle.app", vapid!.publicKey, vapid!.privateKey);
   return vapid!;
 }
 

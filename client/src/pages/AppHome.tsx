@@ -27,7 +27,7 @@ function Content() {
           <div className="eyebrow mb-3">First page of the ledger</div>
           <h1 className="text-3xl font-medium">Who are you looking after?</h1>
           <p className="mt-3 text-muted-foreground">
-            Add the person whose medicines you manage — a parent, partner, child or yourself. Their allergies and conditions help Dosewise flag anything risky when it reads a prescription.
+            Add the person whose medicines you manage — a parent, partner, child or yourself. Their allergies and conditions help CareCycle flag anything risky when it reads a prescription.
           </p>
           <Button size="lg" className="mt-6" asChild>
             <Link href="/new">

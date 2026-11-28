@@ -1,4 +1,4 @@
-# Dosewise - Agentic Caregiver AI
+# CareCycle - Agentic Caregiver AI
 
 React / Express / tRPC / Drizzle starter, adapted from the Sandbox web-db-user template.
 

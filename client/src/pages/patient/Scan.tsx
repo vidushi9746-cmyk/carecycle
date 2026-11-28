@@ -63,7 +63,7 @@ export default function Scan({ patientId }: { patientId: number }) {
 
   return (
     <>
-      <PageHeader eyebrow="Scan" title="Show Dosewise the paperwork" description="Photos are kept in this person's private scan archive, so you can check them again later." />
+      <PageHeader eyebrow="Scan" title="Show CareCycle the paperwork" description="Photos are kept in this person's private scan archive, so you can check them again later." />
       <PageBody className="grid gap-10 xl:grid-cols-[1fr_24rem]">
         <section className="space-y-5">
           <div className="grid gap-3 sm:grid-cols-2">

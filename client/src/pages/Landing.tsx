@@ -13,7 +13,7 @@ const features = [
     Icon: ScanLine,
     no: "01",
     title: "Read the prescription for you",
-    body: "Photograph a prescription — even a doctor's shorthand like 1-0-1 or BD — and Dosewise lists each medicine, dose, timing and duration. Check it, then schedule everything in one tap.",
+    body: "Photograph a prescription — even a doctor's shorthand like 1-0-1 or BD — and CareCycle lists each medicine, dose, timing and duration. Check it, then schedule everything in one tap.",
   },
   {
     Icon: PackageSearch,
@@ -78,7 +78,7 @@ export default function Landing() {
             Every dose, <em className="font-normal text-primary">accounted for.</em>
           </h1>
           <p className="mt-6 text-lg leading-relaxed text-ink/75">
-            Dosewise keeps a medicine record for someone you look after. It reads their prescriptions, explains each pill in plain words, reminds you when doses are due, tells the family what was taken or missed, and warns you before the stock runs out.
+            CareCycle keeps a medicine record for someone you look after. It reads their prescriptions, explains each pill in plain words, reminds you when doses are due, tells the family what was taken or missed, and warns you before the stock runs out.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-4">
             {cta}
@@ -139,7 +139,7 @@ export default function Landing() {
         <div>
           <h2 className="text-3xl font-medium">Refills before the strip runs out.</h2>
           <p className="mt-2 max-w-2xl text-ink/70">
-            Stock goes down each time a dose is logged. Dosewise works out how many days are left and nudges you, and anyone with the status link, before you run short.
+            Stock goes down each time a dose is logged. CareCycle works out how many days are left and nudges you, and anyone with the status link, before you run short.
           </p>
         </div>
         {cta}
@@ -148,7 +148,7 @@ export default function Landing() {
       <footer className="border-t">
         <div className="container flex flex-col gap-2 py-8 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <Logo compact />
-          <p className="max-w-xl">Dosewise helps organise medicines. It does not replace advice from a doctor or pharmacist. In an emergency, call your local emergency number.</p>
+          <p className="max-w-xl">CareCycle helps organise medicines. It does not replace advice from a doctor or pharmacist. In an emergency, call your local emergency number.</p>
         </div>
       </footer>
     </div>

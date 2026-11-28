@@ -59,7 +59,7 @@ export default function Join() {
         <div>
           <div className="eyebrow">Caregiver invitation</div>
           <h1 className="mt-2 text-3xl font-medium">{preview.data.invitedBy ?? "Someone"} invited you to help care for {preview.data.patientName}</h1>
-          <p className="mt-3 text-muted-foreground">Join the private Dosewise care ledger to keep medicines and doses in step.</p>
+          <p className="mt-3 text-muted-foreground">Join the private CareCycle care ledger to keep medicines and doses in step.</p>
         </div>
         {isAuthenticated ? (
           <Button size="lg" className="w-full" disabled={join.isPending} onClick={accept}>

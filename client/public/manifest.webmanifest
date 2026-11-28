@@ -1,6 +1,6 @@
 {
-  "name": "Dosewise",
-  "short_name": "Dosewise",
+  "name": "CareCycle",
+  "short_name": "CareCycle",
   "description": "The caregiver's medicine ledger: scans, reminders, status links and refill nudges.",
   "start_url": "/app",
   "scope": "/",

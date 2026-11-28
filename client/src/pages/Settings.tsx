@@ -26,9 +26,9 @@ function InstallCard() {
       <div className="flex items-start gap-3">
         <Download className="mt-1 h-5 w-5 text-primary" />
         <div className="flex-1">
-          <h2 className="text-xl font-medium">Install Dosewise</h2>
+          <h2 className="text-xl font-medium">Install CareCycle</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Installing puts Dosewise on your home screen like an app. It opens in its own window, and phones deliver reminders to it more reliably.
+            Installing puts CareCycle on your home screen like an app. It opens in its own window, and phones deliver reminders to it more reliably.
           </p>
         </div>
       </div>
@@ -36,12 +36,12 @@ function InstallCard() {
         {standalone ? (
           <p className="text-sm"><strong>Installed.</strong> You're using the app version on this device.</p>
         ) : installable ? (
-          <Button size="sm" onClick={() => promptInstall().then(ok => ok && toast.success("Dosewise installed"))}>
+          <Button size="sm" onClick={() => promptInstall().then(ok => ok && toast.success("CareCycle installed"))}>
             <Download className="h-4 w-4" /> Install app
           </Button>
         ) : isIOS() ? (
           <p className="text-sm text-muted-foreground">
-            On iPhone or iPad, open Dosewise in Safari, tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>. Open it from the home screen to turn on reminders (needs iOS 16.4 or later).
+            On iPhone or iPad, open CareCycle in Safari, tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>. Open it from the home screen to turn on reminders (needs iOS 16.4 or later).
           </p>
         ) : (
           <p className="text-sm text-muted-foreground">
@@ -84,7 +84,7 @@ function DevicePushCard() {
         <div className="flex-1">
           <h2 className="text-xl font-medium">Dose reminders on this device</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Reminders reach this device even when Dosewise is closed. Each one has <strong>Taken</strong> and <strong>Snooze 15 min</strong> buttons. Missed-dose and low-stock alerts arrive here too. Every caregiver who turns this on gets them for everyone they help care for.
+            Reminders reach this device even when CareCycle is closed. Each one has <strong>Taken</strong> and <strong>Snooze 15 min</strong> buttons. Missed-dose and low-stock alerts arrive here too. Every caregiver who turns this on gets them for everyone they help care for.
           </p>
         </div>
       </div>
@@ -92,7 +92,7 @@ function DevicePushCard() {
         {!p.supported ? (
           <p className="text-sm text-muted-foreground">
             This browser can't receive push reminders.{" "}
-            {isIOS() ? "On iPhone, add Dosewise to your home screen first (see above) and open it from there." : "Try Chrome, Edge or Firefox."} In-app reminders still appear while Dosewise is open.
+            {isIOS() ? "On iPhone, add CareCycle to your home screen first (see above) and open it from there." : "Try Chrome, Edge or Firefox."} In-app reminders still appear while CareCycle is open.
           </p>
         ) : (
           <>
@@ -157,7 +157,7 @@ function Content() {
             <div className="flex-1">
               <h2 className="text-xl font-medium">Background checks</h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Dosewise watches for doses that are due or missed and for medicines running low, and sends device reminders on its own. A scheduled check every 5 minutes acts as a backup. It also sends a short summary to the account owner's Manus notifications. Every alert stays on the Alerts page.
+                CareCycle watches for doses that are due or missed and for medicines running low, and sends device reminders on its own. A scheduled check every 5 minutes acts as a backup. It also sends a short summary to the account owner's Manus notifications. Every alert stays on the Alerts page.
               </p>
             </div>
           </div>
@@ -180,7 +180,7 @@ function Content() {
                 </div>
                 <Switch checked={push.data.enabled} disabled={setPush.isPending} onCheckedChange={v => setPush.mutate({ enabled: v })} />
               </div>
-              <p className="text-xs text-muted-foreground">Scheduled checks only run on the published version of Dosewise.</p>
+              <p className="text-xs text-muted-foreground">Scheduled checks only run on the published version of CareCycle.</p>
             </div>
           )}
         </section>

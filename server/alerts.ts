@@ -68,8 +68,8 @@ export async function runAlertSweep() {
         .filter(Boolean)
         .join(" · ") || "Caregiver alert";
     const lines = toPush.slice(0, 40).map(a => `• ${a.title} — ${a.message}`);
-    if (toPush.length > 40) lines.push(`…and ${toPush.length - 40} more in Dosewise.`);
-    const ok = await notifyOwner({ title: `Dosewise: ${title}`, content: lines.join("\n").slice(0, 19000) }).catch(() => false);
+    if (toPush.length > 40) lines.push(`…and ${toPush.length - 40} more in CareCycle.`);
+    const ok = await notifyOwner({ title: `CareCycle: ${title}`, content: lines.join("\n").slice(0, 19000) }).catch(() => false);
     if (ok) notified = toPush.length;
     else {
       // Leave them pending so the next run retries delivery.

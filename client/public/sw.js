@@ -1,4 +1,4 @@
-/* Dosewise service worker: device push reminders with Taken / Snooze actions. */
+/* CareCycle service worker: device push reminders with Taken / Snooze actions. */
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", event => event.waitUntil(self.clients.claim()));
 
@@ -7,9 +7,9 @@ self.addEventListener("push", event => {
   try {
     data = event.data ? event.data.json() : {};
   } catch {
-    data = { title: "Dosewise", body: event.data ? event.data.text() : "" };
+    data = { title: "CareCycle", body: event.data ? event.data.text() : "" };
   }
-  const title = data.title || "Dosewise";
+  const title = data.title || "CareCycle";
   const options = {
     body: data.body || "",
     tag: data.tag || undefined,

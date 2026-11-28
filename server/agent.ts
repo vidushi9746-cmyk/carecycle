@@ -228,7 +228,7 @@ async function runTool(patient: Patient, name: string, args: any, actions: Actio
 
 function systemPrompt(patient: Patient) {
   const now = DateTime.now().setZone(patient.timezone);
-  return `You are Dosewise, a calm, warm caregiver assistant helping a family caregiver manage medicines for ${patient.name}.
+  return `You are CareCycle, a calm, warm caregiver assistant helping a family caregiver manage medicines for ${patient.name}.
 Patient profile: age ${patient.age ?? "unknown"}; conditions: ${patient.conditions || "none recorded"}; allergies: ${patient.allergies || "none recorded"}; notes: ${patient.notes || "none"}.
 Patient's local time now: ${now.toFormat("cccc d LLLL yyyy, HH:mm")} (${patient.timezone}).
 

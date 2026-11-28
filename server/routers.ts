@@ -511,9 +511,9 @@ export const appRouter = router({
     }),
     test: protectedProcedure.mutation(async ({ ctx }) => {
       const sent = await sendPush([ctx.user.id], () => ({
-        title: "Dosewise reminders are on",
-        body: "Dose reminders will arrive here even when Dosewise is closed.",
-        tag: "dosewise-test",
+        title: "CareCycle reminders are on",
+        body: "Dose reminders will arrive here even when CareCycle is closed.",
+        tag: "carecycle-test",
         url: "/settings",
       }));
       return { sent };

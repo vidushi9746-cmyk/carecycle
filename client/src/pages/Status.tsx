@@ -48,7 +48,7 @@ export default function Status() {
 
   useEffect(() => {
     document.documentElement.lang = lang;
-    if (q.data) document.title = `${q.data.patient.name} · ${t(lang, "medicineStatus")} · Dosewise`;
+    if (q.data) document.title = `${q.data.patient.name} · ${t(lang, "medicineStatus")} · CareCycle`;
   }, [lang, q.data]);
 
   const acknowledge = trpc.share.acknowledge.useMutation({
