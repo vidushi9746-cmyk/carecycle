@@ -6,7 +6,7 @@ import { startLogin } from "@/const";
 import { ArrowRight, BellRing, MessageCircleHeart, PackageSearch, ScanLine, Share2 } from "lucide-react";
 import { Link } from "wouter";
 
-const HERO = "/manus-storage/async-images/u5mQMKG6v7INQGgqqpBAyG/image-1.webp";
+const HERO = "/images/hero-1.webp";
 
 const features = [
   {

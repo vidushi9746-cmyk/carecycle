@@ -1,22 +1,24 @@
 import { nanoid } from "nanoid";
-import { COOKIE_NAME } from "@shared/const";
+import { COOKIE_NAME } from "../shared/const.js";
 import { TRPCError } from "@trpc/server";
 import { DateTime } from "luxon";
 import { z } from "zod";
-import { LANGUAGE_CODES } from "../shared/languages";
-import { getSessionCookieOptions } from "./_core/cookies";
-import { systemRouter } from "./_core/systemRouter";
-import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
-import { explainMedicine, medicineSummaryMarkdown, scanMedicine, scanPrescription, type MedicineResult } from "./ai";
-import { runAssistant } from "./agent";
-import { ALERTS_TASK_KEY, disableAlertSchedule, enableAlertSchedule } from "./alerts";
-import * as care from "./care";
-import { describeSchedule, isValidTimezone, stockInfo, todayIn } from "./lib/schedule";
-import { getVapid, sendPush } from "./push";
-import { buildReport } from "./report";
-import { previewSafety, refreshSafety, runSafety } from "./safety";
-import { storageGetSignedUrl, storagePut } from "./storage";
-import { transcribe } from "./voice";
+import { LANGUAGE_CODES } from "../shared/languages.js";
+import { getSessionCookieOptions } from "./_core/cookies.js";
+import { hashPassword, SESSION_MAX_AGE_MS, signSession, verifyPassword } from "./_core/auth.js";
+import type { TrpcContext } from "./_core/context.js";
+import { createUser, getUserByEmail, touchSignIn } from "./db.js";
+import type { User } from "../drizzle/schema.js";
+import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc.js";
+import { explainMedicine, medicineSummaryMarkdown, scanMedicine, scanPrescription, type MedicineResult } from "./ai.js";
+import { runAssistant } from "./agent.js";
+import * as care from "./care.js";
+import { describeSchedule, isValidTimezone, stockInfo, todayIn } from "./lib/schedule.js";
+import { getVapid, sendPush } from "./push.js";
+import { buildReport } from "./report.js";
+import { previewSafety, refreshSafety, runSafety } from "./safety.js";
+import { storageGetSignedUrl, storagePut } from "./storage.js";
+import { transcribe } from "./voice.js";
 
 const timeStr = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM");
 const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -92,17 +94,45 @@ const ALLOWED_MIME = ["image/jpeg", "image/png", "image/webp", "image/heic", "im
 /** First name only for public pages. */
 const firstName = (n: string | null) => (n ? n.trim().split(/\s+/)[0] : null);
 
+function publicUser(u: User | null) {
+  if (!u) return null;
+  const { passwordHash: _ph, ...rest } = u;
+  return rest;
+}
+async function setSessionCookie(ctx: TrpcContext, userId: number) {
+  const token = await signSession(userId);
+  ctx.res.cookie(COOKIE_NAME, token, { ...getSessionCookieOptions(ctx.req), maxAge: SESSION_MAX_AGE_MS });
+}
+
 export const appRouter = router({
-  system: systemRouter,
   auth: router({
-    me: publicProcedure.query(opts => opts.ctx.user),
+    me: publicProcedure.query(({ ctx }) => publicUser(ctx.user)),
+    signup: publicProcedure
+      .input(z.object({ email: z.string().email().max(320), password: z.string().min(8).max(200), name: z.string().trim().min(1).max(120) }))
+      .mutation(async ({ ctx, input }) => {
+        const email = input.email.trim().toLowerCase();
+        if (await getUserByEmail(email)) throw new TRPCError({ code: "CONFLICT", message: "An account with this email already exists. Please sign in." });
+        const user = await createUser(email, input.name, await hashPassword(input.password));
+        await setSessionCookie(ctx, user.id);
+        return publicUser(user);
+      }),
+    login: publicProcedure
+      .input(z.object({ email: z.string().email(), password: z.string().min(1).max(200) }))
+      .mutation(async ({ ctx, input }) => {
+        const user = await getUserByEmail(input.email.trim().toLowerCase());
+        if (!user || !user.passwordHash || !(await verifyPassword(input.password, user.passwordHash))) {
+          throw new TRPCError({ code: "UNAUTHORIZED", message: "Wrong email or password." });
+        }
+        await touchSignIn(user.id);
+        await setSessionCookie(ctx, user.id);
+        return publicUser(user);
+      }),
     logout: publicProcedure.mutation(({ ctx }) => {
       const cookieOptions = getSessionCookieOptions(ctx.req);
       ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
       return { success: true } as const;
     }),
   }),
-
   patients: router({
     list: protectedProcedure.query(async ({ ctx }) => {
       const list = await care.listPatients(ctx.user.id);
@@ -435,13 +465,13 @@ export const appRouter = router({
           throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "The assistant is unavailable right now. Please try again." });
         }
       }),
-    /** Transcribe a voice message (base64 audio, up to ~2 minutes). */
+    /** Transcribe a voice message (base64 audio, up to ~1 minute). */
     transcribe: protectedProcedure
       .input(pid.extend({ audioBase64: z.string().min(10), mimeType: z.string().max(80) }))
       .mutation(async ({ ctx, input }) => {
         const patient = await ownedPatient(ctx, input.patientId);
         const audio = Buffer.from(input.audioBase64, "base64");
-        if (audio.length > 8 * 1024 * 1024) throw new TRPCError({ code: "BAD_REQUEST", message: "Recording is too long. Keep it under 2 minutes." });
+        if (audio.length > 3.2 * 1024 * 1024) throw new TRPCError({ code: "BAD_REQUEST", message: "Recording is too long. Keep it under 1 minute." });
         if (!/^audio\/|^video\/webm|^video\/mp4/.test(input.mimeType)) throw new TRPCError({ code: "BAD_REQUEST", message: "Unsupported audio format" });
         try {
           const r = await transcribe(audio, input.mimeType, patient.language === "en" ? undefined : patient.language);
@@ -476,15 +506,12 @@ export const appRouter = router({
       if (!isAdmin) return { isAdmin, enabled: false, lastRunAt: null as string | null };
       return {
         isAdmin,
-        enabled: Boolean(await care.getSetting(ALERTS_TASK_KEY)),
+        enabled: true,
         lastRunAt: await care.getSetting("alerts.lastRunAt"),
       };
     }),
-    setPush: adminProcedure.input(z.object({ enabled: z.boolean() })).mutation(async ({ input }) => {
-      if (input.enabled) await enableAlertSchedule();
-      else await disableAlertSchedule();
-      return { enabled: input.enabled };
-    }),
+    // Background checks run from the /api/cron/sweep route on Vercel; kept for client compatibility.
+    setPush: adminProcedure.input(z.object({ enabled: z.boolean() })).mutation(async () => ({ enabled: true })),
   }),
 
   push: router({

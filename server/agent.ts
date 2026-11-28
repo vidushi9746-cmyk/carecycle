@@ -1,11 +1,11 @@
 import { DateTime } from "luxon";
-import type { Patient } from "../drizzle/schema";
-import { invokeLLM, type Message, type Tool } from "./_core/llm";
-import { AI_MODEL, textOf } from "./ai";
-import { languageName } from "../shared/languages";
-import { refreshSafety } from "./safety";
-import * as care from "./care";
-import { describeSchedule, formatDose, normalizeTimes, todayIn } from "./lib/schedule";
+import type { Patient } from "../drizzle/schema.js";
+import { invokeLLM, type Message, type Tool } from "./_core/llm.js";
+import { AI_MODEL, textOf } from "./ai.js";
+import { languageName } from "../shared/languages.js";
+import { refreshSafety } from "./safety.js";
+import * as care from "./care.js";
+import { describeSchedule, formatDose, normalizeTimes, todayIn } from "./lib/schedule.js";
 
 type By = { userId: number | null; name: string | null };
 const scheduleProps = {

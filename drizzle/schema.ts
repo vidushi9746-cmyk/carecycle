@@ -1,31 +1,41 @@
 import {
   boolean,
   date,
-  decimal,
+  numeric as decimal,
   index,
-  int,
-  json,
-  mysqlEnum,
-  mysqlTable,
+  integer as int,
+  jsonb as json,
+  pgEnum,
+  pgTable as mysqlTable,
+  serial,
   text,
-  timestamp,
+  timestamp as pgTimestamp,
   uniqueIndex,
   varchar,
-} from "drizzle-orm/mysql-core";
+} from "drizzle-orm/pg-core";
+
+const timestamp = (name: string) => pgTimestamp(name, { withTimezone: true, mode: "date" });
+export const roleEnum = pgEnum("role", ["user", "admin"]);
+export const scheduleTypeEnum = pgEnum("schedule_type", ["daily", "interval", "weekly", "as_needed"]);
+export const doseStatusEnum = pgEnum("dose_status", ["taken", "skipped"]);
+export const scanKindEnum = pgEnum("scan_kind", ["prescription", "medicine"]);
+export const scanStatusEnum = pgEnum("scan_status", ["done", "failed"]);
+export const chatRoleEnum = pgEnum("chat_role", ["user", "assistant"]);
+export const alertKindEnum = pgEnum("alert_kind", ["missed_dose", "low_stock"]);
 
 /**
  * Core user table backing auth flow.
  */
 export const users = mysqlTable("users", {
-  id: int("id").autoincrement().primaryKey(),
-  /** Manus OAuth identifier (openId) returned from the OAuth callback. Unique per user. */
-  openId: varchar("openId", { length: 64 }).notNull().unique(),
+  id: serial("id").primaryKey(),
+  /** Sign-in email (stored lower-case). */
+  email: varchar("email", { length: 320 }).notNull().unique(),
   name: text("name"),
-  email: varchar("email", { length: 320 }),
-  loginMethod: varchar("loginMethod", { length: 64 }),
-  role: mysqlEnum("role", ["user", "admin"]).default("user").notNull(),
+  /** scrypt hash: salt:hash (hex). */
+  passwordHash: varchar("passwordHash", { length: 255 }).notNull(),
+  role: roleEnum("role").default("user").notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
-  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().$onUpdate(() => new Date()).notNull(),
   lastSignedIn: timestamp("lastSignedIn").defaultNow().notNull(),
 });
 
@@ -46,7 +56,7 @@ export type TaperStep = { startDate: string; dosePerIntake: number };
 export const patients = mysqlTable(
   "patients",
   {
-    id: int("id").autoincrement().primaryKey(),
+    id: serial("id").primaryKey(),
     ownerId: int("ownerId").notNull(),
     name: varchar("name", { length: 120 }).notNull(),
     age: int("age"),
@@ -67,7 +77,7 @@ export const patients = mysqlTable(
     safetyReport: json("safetyReport").$type<SafetyReport>(),
     safetyCheckedAt: timestamp("safetyCheckedAt"),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
-    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().$onUpdate(() => new Date()).notNull(),
   },
   t => [index("patients_owner_idx").on(t.ownerId)]
 );
@@ -78,7 +88,7 @@ export type InsertPatient = typeof patients.$inferInsert;
 export const medications = mysqlTable(
   "medications",
   {
-    id: int("id").autoincrement().primaryKey(),
+    id: serial("id").primaryKey(),
     patientId: int("patientId").notNull(),
     name: varchar("name", { length: 160 }).notNull(),
     strength: varchar("strength", { length: 80 }),
@@ -89,7 +99,7 @@ export const medications = mysqlTable(
     /** Local "HH:MM" times, sorted. */
     times: json("times").$type<string[]>().notNull(),
     /** daily | every N days | chosen weekdays | as needed (PRN). */
-    scheduleType: mysqlEnum("scheduleType", ["daily", "interval", "weekly", "as_needed"]).notNull().default("daily"),
+    scheduleType: scheduleTypeEnum("scheduleType").notNull().default("daily"),
     /** For interval schedules: repeat every N days counted from startDate (or creation). */
     intervalDays: int("intervalDays").notNull().default(1),
     /** For weekly schedules: ISO weekdays 1=Mon..7=Sun. */
@@ -113,7 +123,7 @@ export const medications = mysqlTable(
     active: boolean("active").notNull().default(true),
     sourceScanId: int("sourceScanId"),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
-    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().$onUpdate(() => new Date()).notNull(),
   },
   t => [index("meds_patient_idx").on(t.patientId)]
 );
@@ -125,12 +135,12 @@ export type InsertMedication = typeof medications.$inferInsert;
 export const doseLogs = mysqlTable(
   "dose_logs",
   {
-    id: int("id").autoincrement().primaryKey(),
+    id: serial("id").primaryKey(),
     patientId: int("patientId").notNull(),
     medicationId: int("medicationId").notNull(),
     /** UTC instant of the scheduled dose. */
     scheduledFor: timestamp("scheduledFor").notNull(),
-    status: mysqlEnum("status", ["taken", "skipped"]).notNull(),
+    status: doseStatusEnum("status").notNull(),
     loggedAt: timestamp("loggedAt").defaultNow().notNull(),
     /** Stock units deducted when logged as taken (for reversal). */
     stockDeducted: decimal("stockDeducted", { precision: 8, scale: 2 }).notNull().default("0"),
@@ -149,13 +159,13 @@ export type DoseLog = typeof doseLogs.$inferSelect;
 export const scans = mysqlTable(
   "scans",
   {
-    id: int("id").autoincrement().primaryKey(),
+    id: serial("id").primaryKey(),
     patientId: int("patientId").notNull(),
-    kind: mysqlEnum("kind", ["prescription", "medicine"]).notNull(),
+    kind: scanKindEnum("kind").notNull(),
     fileKey: varchar("fileKey", { length: 255 }).notNull(),
     fileUrl: varchar("fileUrl", { length: 512 }).notNull(),
     mimeType: varchar("mimeType", { length: 80 }).notNull(),
-    status: mysqlEnum("status", ["done", "failed"]).notNull(),
+    status: scanStatusEnum("status").notNull(),
     result: json("result"),
     error: text("error"),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
@@ -168,9 +178,9 @@ export type Scan = typeof scans.$inferSelect;
 export const chatMessages = mysqlTable(
   "chat_messages",
   {
-    id: int("id").autoincrement().primaryKey(),
+    id: serial("id").primaryKey(),
     patientId: int("patientId").notNull(),
-    role: mysqlEnum("role", ["user", "assistant"]).notNull(),
+    role: chatRoleEnum("role").notNull(),
     content: text("content").notNull(),
     /** Actions the agent performed for this reply. */
     actions: json("actions").$type<{ tool: string; summary: string }[]>(),
@@ -185,9 +195,9 @@ export type ChatMessage = typeof chatMessages.$inferSelect;
 export const alerts = mysqlTable(
   "alerts",
   {
-    id: int("id").autoincrement().primaryKey(),
+    id: serial("id").primaryKey(),
     patientId: int("patientId").notNull(),
-    kind: mysqlEnum("kind", ["missed_dose", "low_stock"]).notNull(),
+    kind: alertKindEnum("kind").notNull(),
     dedupeKey: varchar("dedupeKey", { length: 160 }).notNull().unique(),
     title: varchar("title", { length: 255 }).notNull(),
     message: text("message").notNull(),
@@ -206,14 +216,14 @@ export type Alert = typeof alerts.$inferSelect;
 export const appSettings = mysqlTable("app_settings", {
   key: varchar("key", { length: 64 }).primaryKey(),
   value: text("value"),
-  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().$onUpdate(() => new Date()).notNull(),
 });
 
 /** Additional caregivers who share a patient (the owner is patients.ownerId). */
 export const patientMembers = mysqlTable(
   "patient_members",
   {
-    id: int("id").autoincrement().primaryKey(),
+    id: serial("id").primaryKey(),
     patientId: int("patientId").notNull(),
     userId: int("userId").notNull(),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
@@ -225,7 +235,7 @@ export const patientMembers = mysqlTable(
 export const pushSubscriptions = mysqlTable(
   "push_subscriptions",
   {
-    id: int("id").autoincrement().primaryKey(),
+    id: serial("id").primaryKey(),
     userId: int("userId").notNull(),
     endpoint: varchar("endpoint", { length: 700 }).notNull(),
     p256dh: varchar("p256dh", { length: 200 }).notNull(),
@@ -240,7 +250,7 @@ export const pushSubscriptions = mysqlTable(
 export const doseReminders = mysqlTable(
   "dose_reminders",
   {
-    id: int("id").autoincrement().primaryKey(),
+    id: serial("id").primaryKey(),
     medicationId: int("medicationId").notNull(),
     scheduledFor: timestamp("scheduledFor").notNull(),
     snoozedUntil: timestamp("snoozedUntil"),
@@ -253,7 +263,7 @@ export const doseReminders = mysqlTable(
 export const acknowledgements = mysqlTable(
   "acknowledgements",
   {
-    id: int("id").autoincrement().primaryKey(),
+    id: serial("id").primaryKey(),
     patientId: int("patientId").notNull(),
     medicationId: int("medicationId").notNull(),
     scheduledFor: timestamp("scheduledFor").notNull(),
@@ -263,3 +273,12 @@ export const acknowledgements = mysqlTable(
   },
   t => [uniqueIndex("ack_unique").on(t.medicationId, t.scheduledFor), index("ack_patient_idx").on(t.patientId)]
 );
+
+/** Uploaded scan files (stored in the database as base64; keys are unguessable). */
+export const files = mysqlTable("files", {
+  key: varchar("key", { length: 255 }).primaryKey(),
+  mimeType: varchar("mimeType", { length: 80 }).notNull(),
+  data: text("data").notNull(),
+  size: int("size").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});

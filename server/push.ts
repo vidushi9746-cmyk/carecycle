@@ -2,9 +2,9 @@ import crypto from "crypto";
 import type { Express, Request, Response } from "express";
 import { DateTime } from "luxon";
 import webpush from "web-push";
-import type { Patient } from "../drizzle/schema";
-import { ENV } from "./_core/env";
-import * as care from "./care";
+import type { Patient } from "../drizzle/schema.js";
+import { ENV } from "./_core/env.js";
+import * as care from "./care.js";
 
 /* ------------------------------ VAPID keys ------------------------------ */
 

@@ -1,7 +1,7 @@
 import { DateTime } from "luxon";
-import type { Patient } from "../drizzle/schema";
-import * as care from "./care";
-import { adherenceBreakdown, describeSchedule, formatDose, stockInfo, summarize, todayIn } from "./lib/schedule";
+import type { Patient } from "../drizzle/schema.js";
+import * as care from "./care.js";
+import { adherenceBreakdown, describeSchedule, formatDose, stockInfo, summarize, todayIn } from "./lib/schedule.js";
 
 const BUCKETS = [
   { key: "morning", label: "Morning (5am–12pm)", from: 5, to: 12 },

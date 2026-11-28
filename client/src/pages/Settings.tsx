@@ -157,7 +157,7 @@ function Content() {
             <div className="flex-1">
               <h2 className="text-xl font-medium">Background checks</h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                CareCycle watches for doses that are due or missed and for medicines running low, and sends device reminders on its own. A scheduled check every 5 minutes acts as a backup. It also sends a short summary to the account owner's Manus notifications. Every alert stays on the Alerts page.
+                CareCycle watches for doses that are due or missed and for medicines running low, and sends device reminders on its own. A scheduled server check also runs on its own (set up in Vercel Cron or an external pinger), so alerts and device reminders keep going even when nobody has the app open. Every alert stays on the Alerts page.
               </p>
             </div>
           </div>
@@ -169,18 +169,17 @@ function Content() {
             <div className="space-y-2 pl-8">
               <div className="flex items-center justify-between rounded-md border bg-muted/40 px-4 py-3">
                 <div>
-                  <div className="text-sm font-medium">Run scheduled checks</div>
+                  <div className="text-sm font-medium">Scheduled checks</div>
                   <div className="text-xs text-muted-foreground">
                     {push.data.enabled
                       ? push.data.lastRunAt
                         ? `Last check ${relative(push.data.lastRunAt)}`
-                        : "Scheduled. The first check runs once the published site is live."
+                        : "Waiting for the first scheduled run."
                       : "Off"}
                   </div>
                 </div>
-                <Switch checked={push.data.enabled} disabled={setPush.isPending} onCheckedChange={v => setPush.mutate({ enabled: v })} />
               </div>
-              <p className="text-xs text-muted-foreground">Scheduled checks only run on the published version of CareCycle.</p>
+              <p className="text-xs text-muted-foreground">Runs from the /api/cron/sweep endpoint on the deployed site.</p>
             </div>
           )}
         </section>

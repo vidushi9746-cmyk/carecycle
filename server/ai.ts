@@ -1,8 +1,9 @@
-import { invokeLLM, type InvokeResult, type Message } from "./_core/llm";
-import type { Patient, SafetyReport } from "../drizzle/schema";
-import { languageName } from "../shared/languages";
+import { invokeLLM, type InvokeResult, type Message } from "./_core/llm.js";
+import type { Patient, SafetyReport } from "../drizzle/schema.js";
+import { languageName } from "../shared/languages.js";
 
-export const AI_MODEL = "gemini-3.8-flash";
+import { ENV as _ENV } from "./_core/env.js";
+export const AI_MODEL = _ENV.aiModel;
 
 function textOf(res: InvokeResult): string {
   const c = res.choices?.[0]?.message?.content;

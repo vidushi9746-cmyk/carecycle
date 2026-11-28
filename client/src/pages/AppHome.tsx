@@ -7,7 +7,7 @@ import { Link, useLocation } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useEffect } from "react";
 
-const EMPTY = "/manus-storage/async-images/u5mQMKG6v7INQGgqqpBAyG/image-2.webp";
+const EMPTY = "/images/hero-2.webp";
 
 function Content() {
   const { data, isLoading, error, refetch } = trpc.patients.list.useQuery();

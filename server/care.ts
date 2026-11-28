@@ -20,8 +20,8 @@ import {
   type InsertMedication,
   type Medication,
   type Patient,
-} from "../drizzle/schema";
-import { getDb } from "./db";
+} from "../drizzle/schema.js";
+import { getDb } from "./db.js";
 import {
   adherenceBreakdown,
   buildDoses,
@@ -31,7 +31,7 @@ import {
   scheduledInstant,
   stockInfo,
   todayIn,
-} from "./lib/schedule";
+} from "./lib/schedule.js";
 
 export async function db() {
   const d = await getDb();
@@ -94,8 +94,8 @@ export type PatientInput = {
 
 export async function createPatient(ownerId: number, input: PatientInput) {
   const d = await db();
-  const [res] = await d.insert(patients).values({ ownerId, ...input, shareToken: nanoid(24) });
-  return getOwnedPatient(ownerId, Number(res.insertId));
+  const [res] = await d.insert(patients).values({ ownerId, ...input, shareToken: nanoid(24) }).returning({ id: patients.id });
+  return getOwnedPatient(ownerId, res.id);
 }
 
 export async function updatePatient(userId: number, patientId: number, input: Partial<PatientInput>) {
@@ -195,8 +195,8 @@ function toRow(input: Partial<MedicationInput>): Partial<InsertMedication> {
 export async function createMedication(patientId: number, input: MedicationInput) {
   const d = await db();
   const row = toRow(input) as InsertMedication;
-  const [res] = await d.insert(medications).values({ ...row, patientId, times: row.times ?? [] });
-  return getMedication(patientId, Number(res.insertId));
+  const [res] = await d.insert(medications).values({ ...row, patientId, times: row.times ?? [] }).returning({ id: medications.id });
+  return getMedication(patientId, res.id);
 }
 
 export async function updateMedication(patientId: number, medicationId: number, input: Partial<MedicationInput>) {
@@ -348,8 +348,8 @@ export function slotInstant(patient: Patient, localDate: string, time: string) {
 
 export async function createScan(row: typeof scans.$inferInsert) {
   const d = await db();
-  const [res] = await d.insert(scans).values(row);
-  return getScan(row.patientId, Number(res.insertId));
+  const [res] = await d.insert(scans).values(row).returning({ id: scans.id });
+  return getScan(row.patientId, res.id);
 }
 
 export async function getScan(patientId: number, scanId: number) {
@@ -441,7 +441,7 @@ export async function syncAlerts(patient: Patient) {
   const existing = await d.select({ k: alerts.dedupeKey }).from(alerts).where(inArray(alerts.dedupeKey, keys));
   const have = new Set(existing.map(e => e.k));
   const fresh = candidates.filter(c => !have.has(c.dedupeKey));
-  if (fresh.length) await d.insert(alerts).values(fresh).onDuplicateKeyUpdate({ set: { dedupeKey: sql`dedupeKey` } });
+  if (fresh.length) await d.insert(alerts).values(fresh).onConflictDoNothing({ target: alerts.dedupeKey });
   return fresh;
 }
 
@@ -491,7 +491,7 @@ export async function getSetting(key: string) {
 
 export async function setSetting(key: string, value: string | null) {
   const d = await db();
-  await d.insert(appSettings).values({ key, value }).onDuplicateKeyUpdate({ set: { value } });
+  await d.insert(appSettings).values({ key, value }).onConflictDoUpdate({ target: appSettings.key, set: { value } });
 }
 
 /** Returns a reason when `at` is not a real, loggable dose slot for this medicine. */
@@ -541,7 +541,7 @@ export async function snoozeDose(medicationId: number, scheduledFor: Date, minut
   await d
     .insert(doseReminders)
     .values({ medicationId, scheduledFor: at, snoozedUntil: until })
-    .onDuplicateKeyUpdate({ set: { snoozedUntil: until } });
+    .onConflictDoUpdate({ target: [doseReminders.medicationId, doseReminders.scheduledFor], set: { snoozedUntil: until } });
   return until;
 }
 
@@ -550,16 +550,25 @@ export async function claimReminderPush(medicationId: number, scheduledFor: Date
   const d = await db();
   const at = new Date(Math.round(scheduledFor.getTime() / 60000) * 60000);
   const now = new Date();
-  const [ins] = await d.execute(
-    sql`INSERT IGNORE INTO dose_reminders (medicationId, scheduledFor, lastPushedAt) VALUES (${medicationId}, ${at}, ${now})`
-  );
-  if ((ins as any).affectedRows === 1) return true;
+  const ins = await d
+    .insert(doseReminders)
+    .values({ medicationId, scheduledFor: at, lastPushedAt: now })
+    .onConflictDoNothing({ target: [doseReminders.medicationId, doseReminders.scheduledFor] })
+    .returning({ id: doseReminders.id });
+  if (ins.length === 1) return true;
   // Re-push once after a snooze ends.
-  const [upd] = await d.execute(
-    sql`UPDATE dose_reminders SET lastPushedAt = ${now} WHERE medicationId = ${medicationId} AND scheduledFor = ${at}
-        AND snoozedUntil IS NOT NULL AND snoozedUntil <= ${now} AND (lastPushedAt IS NULL OR lastPushedAt < snoozedUntil)`
-  );
-  return (upd as any).affectedRows === 1;
+  const upd = await d
+    .update(doseReminders)
+    .set({ lastPushedAt: now })
+    .where(
+      and(
+        eq(doseReminders.medicationId, medicationId),
+        eq(doseReminders.scheduledFor, at),
+        sql`${doseReminders.snoozedUntil} IS NOT NULL AND ${doseReminders.snoozedUntil} <= ${now} AND (${doseReminders.lastPushedAt} IS NULL OR ${doseReminders.lastPushedAt} < ${doseReminders.snoozedUntil})`
+      )
+    )
+    .returning({ id: doseReminders.id });
+  return upd.length === 1;
 }
 
 export async function acknowledgeDose(patient: Patient, medicationId: number, scheduledFor: Date, name: string, note: string | null) {
@@ -568,7 +577,7 @@ export async function acknowledgeDose(patient: Patient, medicationId: number, sc
   await d
     .insert(acknowledgements)
     .values({ patientId: patient.id, medicationId, scheduledFor: at, name, note })
-    .onDuplicateKeyUpdate({ set: { name, note, createdAt: new Date() } });
+    .onConflictDoUpdate({ target: [acknowledgements.medicationId, acknowledgements.scheduledFor], set: { name, note, createdAt: new Date() } });
 }
 
 /* ------------------------------ Refills ------------------------------- */
@@ -624,7 +633,7 @@ export async function getPatientByInvite(token: string) {
 export async function addMember(patient: Patient, userId: number) {
   if (patient.ownerId === userId) return;
   const d = await db();
-  await d.insert(patientMembers).values({ patientId: patient.id, userId }).onDuplicateKeyUpdate({ set: { userId } });
+  await d.insert(patientMembers).values({ patientId: patient.id, userId }).onConflictDoNothing({ target: [patientMembers.patientId, patientMembers.userId] });
 }
 
 export async function removeMember(patientId: number, userId: number) {
@@ -639,7 +648,7 @@ export async function savePushSubscription(userId: number, sub: { endpoint: stri
   await d
     .insert(pushSubscriptions)
     .values({ userId, ...sub, userAgent: sub.userAgent?.slice(0, 255) ?? null })
-    .onDuplicateKeyUpdate({ set: { userId, p256dh: sub.p256dh, auth: sub.auth } });
+    .onConflictDoUpdate({ target: pushSubscriptions.endpoint, set: { userId, p256dh: sub.p256dh, auth: sub.auth } });
 }
 
 export async function deletePushSubscription(endpoint: string, userId?: number) {
@@ -657,8 +666,8 @@ export async function pushSubscriptionsFor(userIds: number[]) {
 
 export async function claimAlertPush(alertId: number) {
   const d = await db();
-  const [res] = await d.execute(sql`UPDATE alerts SET pushed = true WHERE id = ${alertId} AND pushed = false`);
-  return (res as any).affectedRows === 1;
+  const res = await d.update(alerts).set({ pushed: true }).where(and(eq(alerts.id, alertId), eq(alerts.pushed, false))).returning({ id: alerts.id });
+  return res.length === 1;
 }
 
 export async function getUser(userId: number) {

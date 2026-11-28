@@ -1,12 +1,19 @@
-// Platform values are read at use time. See the Webdev service/authentication skills.
+// Runtime configuration (Vercel environment variables). Read at use time.
+type Provider = "openai" | "gemini";
+const provider = (): Provider => ((process.env.AI_PROVIDER ?? "").toLowerCase() === "gemini" ? "gemini" : "openai");
 export const ENV = {
-  get appId() { return process.env.MANUS_PROJECT_ID ?? ""; },
-  get cookieSecret() { return process.env.MANUS_JWT_SECRET ?? ""; },
-  get databaseUrl() { return process.env.DATABASE_URL ?? ""; },
-  get oAuthServerUrl() { return process.env.MANUS_OAUTH_API_URL ?? ""; },
-  // Preserve the legacy hint when supplied; otherwise roles remain application data.
-  get ownerOpenId() { return process.env.OWNER_OPEN_ID ?? ""; },
+  get appId() { return "carecycle"; },
+  /** Secret for session JWTs and signed notification-action tokens. */
+  get cookieSecret() { return process.env.JWT_SECRET ?? ""; },
+  get databaseUrl() { return process.env.DATABASE_URL ?? process.env.POSTGRES_URL ?? ""; },
   get isProduction() { return process.env.NODE_ENV === "production"; },
-  get forgeApiUrl() { return process.env.MANUS_API_URL ?? ""; },
-  get forgeApiKey() { return process.env.MANUS_API_KEY ?? ""; },
+  get cronSecret() { return process.env.CRON_SECRET ?? ""; },
+  get aiProvider() { return provider(); },
+  get aiApiKey() { return process.env.AI_API_KEY ?? ""; },
+  get aiBaseUrl() {
+    if (process.env.AI_BASE_URL) return process.env.AI_BASE_URL.replace(/\/+$/, "");
+    return provider() === "gemini" ? "https://generativelanguage.googleapis.com/v1beta/openai" : "https://api.openai.com/v1";
+  },
+  get aiModel() { return process.env.AI_MODEL || (provider() === "gemini" ? "gemini-2.5-flash" : "gpt-4.1-mini"); },
+  get transcribeModel() { return process.env.AI_TRANSCRIBE_MODEL || (provider() === "gemini" ? this.aiModel : "gpt-4o-mini-transcribe"); },
 };

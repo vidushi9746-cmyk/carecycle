@@ -1,4 +1,4 @@
-import { ENV } from "./env";
+import { ENV } from "./env.js";
 
 export type Role = "system" | "user" | "assistant" | "tool" | "function";
 
@@ -134,7 +134,10 @@ const normalizeContentPart = (
   }
 
   if (part.type === "file_url") {
-    return part;
+    // OpenAI-compatible APIs take PDFs/audio inline. OpenAI uses a "file" part; Gemini accepts inline data via image_url.
+    const url = part.file_url.url;
+    if (ENV.aiProvider === "openai") return { type: "file", file: { file_data: url, filename: "document.pdf" } } as unknown as typeof part;
+    return { type: "image_url", image_url: { url } } as unknown as typeof part;
   }
 
   throw new Error("Unsupported message content part");
@@ -219,15 +222,12 @@ const normalizeToolChoice = (
   return toolChoice;
 };
 
-const platformApiBase = () => {
-  if (!ENV.forgeApiUrl.trim()) throw new Error("MANUS_API_URL is not configured");
-  return ENV.forgeApiUrl.replace(/\/$/, "");
-};
-const resolveApiUrl = () => `${platformApiBase()}/v1/chat/completions`;
+const platformApiBase = () => ENV.aiBaseUrl;
+const resolveApiUrl = () => `${platformApiBase()}/chat/completions`;
 
 const assertApiKey = () => {
-  if (!ENV.forgeApiKey) {
-    throw new Error("MANUS_API_KEY is not configured");
+  if (!ENV.aiApiKey) {
+    throw new Error("AI_API_KEY is not configured");
   }
 };
 
@@ -413,7 +413,7 @@ export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
     method: "POST",
     headers: {
       "content-type": "application/json",
-      authorization: `Bearer ${ENV.forgeApiKey}`,
+      authorization: `Bearer ${ENV.aiApiKey}`,
     },
     body: JSON.stringify(payload),
   });
@@ -443,10 +443,10 @@ export type ModelsResponse = {
 export async function listLLMModels(): Promise<ModelsResponse> {
   assertApiKey();
 
-  const url = `${platformApiBase()}/v1/models`;
+  const url = `${platformApiBase()}/models`;
 
   const response = await fetchWithBackoff(url, {
-    headers: { authorization: `Bearer ${ENV.forgeApiKey}` },
+    headers: { authorization: `Bearer ${ENV.aiApiKey}` },
   });
 
   if (!response.ok) {

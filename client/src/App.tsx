@@ -15,6 +15,7 @@ const Alerts = lazy(() => import("./pages/Alerts"));
 const SettingsPage = lazy(() => import("./pages/Settings"));
 const Status = lazy(() => import("./pages/Status"));
 const Join = lazy(() => import("./pages/Join"));
+const Login = lazy(() => import("./pages/Login"));
 
 function Fallback() {
   return (
@@ -29,6 +30,7 @@ function Router() {
     <Suspense fallback={<Fallback />}>
       <Switch>
         <Route path="/" component={Landing} />
+        <Route path="/login" component={Login} />
         <Route path="/app" component={AppHome} />
         <Route path="/new" component={PatientForm} />
         <Route path="/join/:token" component={Join} />

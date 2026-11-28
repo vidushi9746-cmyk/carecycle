@@ -1,7 +1,7 @@
-import type { Patient } from "../drizzle/schema";
-import { safetyCheck, type SafetyMed } from "./ai";
-import * as care from "./care";
-import { describeSchedule, formatDose } from "./lib/schedule";
+import type { Patient } from "../drizzle/schema.js";
+import { safetyCheck, type SafetyMed } from "./ai.js";
+import * as care from "./care.js";
+import { describeSchedule, formatDose } from "./lib/schedule.js";
 
 async function currentMeds(patient: Patient): Promise<SafetyMed[]> {
   const meds = (await care.listMedications(patient.id)).filter(m => m.active);

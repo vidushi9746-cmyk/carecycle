@@ -44,7 +44,7 @@ import { Link } from "wouter";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "../../../../server/routers";
 
-const EMPTY = "/manus-storage/async-images/u5mQMKG6v7INQGgqqpBAyG/image-2.webp";
+const EMPTY = "/images/hero-2.webp";
 
 type Med = inferRouterOutputs<AppRouter>["meds"]["list"][number];
 

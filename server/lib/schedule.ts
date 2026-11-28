@@ -1,5 +1,5 @@
 import { DateTime } from "luxon";
-import type { DoseLog, Medication, Patient } from "../../drizzle/schema";
+import type { DoseLog, Medication, Patient } from "../../drizzle/schema.js";
 
 export type DoseStatus = "taken" | "skipped" | "missed" | "due" | "upcoming";
 
