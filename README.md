@@ -1,6 +1,9 @@
 # CareCycle — Agentic Caregiver AI
 
 **Live app:** https://carecycle-iota.vercel.app
+**Try the fictional demo:** https://carecycle-iota.vercel.app/demo
+
+[![CareCycle CI](https://github.com/vidushi9746-cmyk/carecycle/actions/workflows/ci.yml/badge.svg?branch=vercel)](https://github.com/vidushi9746-cmyk/carecycle/actions/workflows/ci.yml)
 
 CareCycle helps a caregiver run someone else's medicines. It reads prescriptions and pill strips, explains each medicine in plain language, reminds every dose, shares a live taken-or-missed status link with the family, and nudges refills before stock runs out.
 
@@ -25,10 +28,10 @@ React 19 + Vite + Tailwind, wouter, tRPC 11, Express, Drizzle ORM, Postgres (Neo
 
 ## Branches
 
-| Branch | Purpose |
-|---|---|
+| Branch   | Purpose                                                                                                                                                     |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `vercel` | **Production on Vercel.** Email/password sign-in, Neon Postgres, files stored in the database, your own OpenAI or Gemini key, cron-based background checks. |
-| `main` | Original version built for Manus hosting (Manus login, storage and LLM). It does not run on Vercel. |
+| `main`   | Original version built for Manus hosting (Manus login, storage and LLM). It does not run on Vercel.                                                         |
 
 ## Deploying to Vercel
 
@@ -43,16 +46,16 @@ The first account created becomes the admin.
 
 ### Environment variables
 
-| Variable | Required | Description |
-|---|---|---|
-| `DATABASE_URL` | yes | Postgres connection string (set automatically by the Neon integration; `POSTGRES_URL` also works). |
-| `JWT_SECRET` | yes | Long random string used to sign session cookies (`openssl rand -hex 32`). |
-| `CRON_SECRET` | yes | Long random string that protects `/api/cron/sweep`. |
-| `AI_PROVIDER` | yes | `openai` or `gemini`. |
-| `AI_API_KEY` | yes | API key for the chosen provider. Scanning, the assistant, explanations and voice input need it. |
-| `AI_MODEL` | no | Defaults to `gpt-4.1-mini` (OpenAI) or `gemini-2.5-flash` (Gemini). |
-| `AI_TRANSCRIBE_MODEL` | no | Defaults to `gpt-4o-mini-transcribe` (OpenAI). |
-| `AI_BASE_URL` | no | Override the OpenAI-compatible endpoint. |
+| Variable              | Required | Description                                                                                        |
+| --------------------- | -------- | -------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`        | yes      | Postgres connection string (set automatically by the Neon integration; `POSTGRES_URL` also works). |
+| `JWT_SECRET`          | yes      | Long random string used to sign session cookies (`openssl rand -hex 32`).                          |
+| `CRON_SECRET`         | yes      | Long random string that protects `/api/cron/sweep`.                                                |
+| `AI_PROVIDER`         | yes      | `openai` or `gemini`.                                                                              |
+| `AI_API_KEY`          | yes      | API key for the chosen provider. Scanning, the assistant, explanations and voice input need it.    |
+| `AI_MODEL`            | no       | Defaults to `gpt-4.1-mini` (OpenAI) or `gemini-2.5-flash` (Gemini).                                |
+| `AI_TRANSCRIBE_MODEL` | no       | Defaults to `gpt-4o-mini-transcribe` (OpenAI).                                                     |
+| `AI_BASE_URL`         | no       | Override the OpenAI-compatible endpoint.                                                           |
 
 ### Background checks and reminders
 
@@ -73,6 +76,28 @@ Without `AI_API_KEY`, guided mode uses a curated NHS/FDA/NIDDK catalog with cons
 This is contextual personalization, **not a trained or clinically validated ML model**. Do not infer diagnoses from prescriptions, change medication doses, add supplements or override clinician restrictions. Check-ins are not emergency/symptom monitoring. Memory can be edited/deleted and wellness history cleared; deleting wellness history does not delete medicines or existing chat. Turning consent off stops new use of saved wellness context, not data already sent to a provider.
 
 Editing/deleting memories, deleting check-ins, changing relevant patient or medication details, or turning consent off removes saved recommendation plans and their feedback so old facts do not remain in those snapshots. Generate fresh recommendations after changes. Routine stock updates do not invalidate plans. When a new plan replaces an old one, its personalized text is retired while preference feedback is retained.
+
+## Demo without an account or AI key
+
+Choose **Try the demo** on the homepage or open `/demo`. A fictional patient walkthrough demonstrates simulated prescription extraction, caregiver review, scheduling, dose status/stock changes, a caregiver-status preview and editable Wellness memory/check-ins. All demo state is browser memory only: refresh or Reset demo discards it. It never creates real patients, uploads files, sends notifications or exposes actual caregiver links. Extraction and assistant responses are explicitly simulated. Do not enter real health information.
+
+## Engineering checks and AI evaluations
+
+Native [GitHub Actions](https://github.com/vidushi9746-cmyk/carecycle/actions/workflows/ci.yml) runs on pushes and pull requests targeting `vercel`. It installs locked dependencies, applies migrations to a fresh local PostgreSQL service, runs application/tooling types and unit/API-flow tests, executes the offline synthetic evaluation suite, and builds the frontend/API. The workflow uses read-only repository permissions and no production credentials; it does not automatically run paid AI evaluations or deploy the site. See [CI isolation](docs/ci-design.md).
+
+```bash
+pnpm check
+pnpm check:tooling
+pnpm eval:ai                  # offline contracts/safety + simple extraction baseline
+pnpm build
+pnpm build:api
+```
+
+For database-backed tests, first migrate a disposable local database named `carecycle_wellness_test`, then run `pnpm test` with `WELLNESS_TEST_DATABASE_URL` and `CARECYCLE_TEST_DATABASE_URL` pointing to it. The integration suites reject non-loopback hosts or a different database name. HTTP flow tests cover session authentication, caregiver invitations/removal, mocked prescription extraction followed by manual review, dose/stock updates and private-file/public-link access. Without these environment variables, database integration suites are skipped rather than pointed at production.
+
+The labeled [evaluation corpus and instructions](eval/README.md) contains **50 synthetic cases**: 20 prescription **text** extraction, 14 proposed assistant tools/arguments, 8 memory-boundary and 8 Wellness-safety cases. Offline results are not model accuracy. Optional `pnpm eval:ai:live` requires your explicit `AI_API_KEY`, uses only synthetic inputs, never executes tools or database mutations, and reports genuine model outputs separately. It is not an OCR benchmark or clinical validation. Live AI scores remain unmeasured until a provider-key run is performed. Generated reports are ignored by Git and retained as short-lived CI artifacts.
+
+Local validation on 2026-12-01 passed **43 tests**, both type checks, frontend/API builds and offline corpus checks. The hand-authored 20-case prescription baseline matched 20/20 cases and 100% of its four scored fields; the eight Wellness catalog fixtures passed. These are deterministic synthetic checks, not measured AI accuracy or clinical outcomes. Live model scores, provider latency, token usage and cost remain `not_run`/`null` until an owner-key run.
 
 ## Local development
 

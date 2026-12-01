@@ -1,0 +1,74 @@
+name: CareCycle CI
+
+on:
+  push:
+    branches: [vercel]
+  pull_request:
+    branches: [vercel]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: carecycle-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Types, tests, evaluations and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: cc
+          POSTGRES_PASSWORD: cc
+          POSTGRES_DB: carecycle_wellness_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgres://cc:cc@localhost:5432/carecycle_wellness_test
+      WELLNESS_TEST_DATABASE_URL: postgres://cc:cc@localhost:5432/carecycle_wellness_test
+      CARECYCLE_TEST_DATABASE_URL: postgres://cc:cc@localhost:5432/carecycle_wellness_test
+      JWT_SECRET: ci-only-fictional-session-secret-not-for-production
+      AI_API_KEY: ""
+      CRON_SECRET: ci-only-not-for-production
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Install pinned pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.18.0
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Apply migrations to isolated database
+        run: pnpm db:migrate
+      - name: Type check application and tooling
+        run: pnpm check && pnpm check:tooling
+      - name: Run unit and isolated API integration tests
+        run: pnpm test
+      - name: Run offline synthetic evaluation checks and baseline
+        run: pnpm eval:ai
+      - name: Build frontend and API
+        run: pnpm build && pnpm build:api
+      - name: Upload synthetic evaluation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: carecycle-offline-evaluation
+          path: eval/results/
+          if-no-files-found: ignore
+          retention-days: 14

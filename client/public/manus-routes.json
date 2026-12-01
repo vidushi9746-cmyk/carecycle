@@ -1,0 +1,23 @@
+{
+  "routes": [
+    { "path": "/", "title": "CareCycle" },
+    { "path": "/demo", "title": "Try CareCycle — fictional demo" },
+    { "path": "/login", "title": "Sign in" },
+    { "path": "/app", "title": "Care ledgers" },
+    { "path": "/new", "title": "Add a patient" },
+    { "path": "/join/:token", "title": "Caregiver invitation" },
+    { "path": "/alerts", "title": "Caregiver alerts" },
+    { "path": "/settings", "title": "Settings" },
+    { "path": "/status/:token", "title": "Caregiver status" },
+    { "path": "/p/:id", "title": "Today's medicines" },
+    { "path": "/p/:id/cabinet", "title": "Medicine cabinet" },
+    { "path": "/p/:id/scan", "title": "Scan a prescription or medicine" },
+    { "path": "/p/:id/scans/:sub", "title": "Scan details" },
+    { "path": "/p/:id/assistant", "title": "Caregiver assistant" },
+    { "path": "/p/:id/adherence", "title": "Adherence overview" },
+    { "path": "/p/:id/wellness", "title": "Wellness and patient memory" },
+    { "path": "/p/:id/share", "title": "Share caregiver status" },
+    { "path": "/p/:id/profile", "title": "Patient profile" },
+    { "path": "/p/:id/report", "title": "Doctor visit report" }
+  ]
+}

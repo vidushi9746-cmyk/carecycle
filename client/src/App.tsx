@@ -8,6 +8,7 @@ import { ThemeProvider } from "./contexts/ThemeContext";
 import { Loader2 } from "lucide-react";
 
 const Landing = lazy(() => import("./pages/Landing"));
+const Demo = lazy(() => import("./pages/demo/Demo"));
 const AppHome = lazy(() => import("./pages/AppHome"));
 const PatientForm = lazy(() => import("./pages/PatientForm"));
 const PatientPages = lazy(() => import("./pages/PatientPages"));
@@ -30,6 +31,7 @@ function Router() {
     <Suspense fallback={<Fallback />}>
       <Switch>
         <Route path="/" component={Landing} />
+        <Route path="/demo" component={Demo} />
         <Route path="/login" component={Login} />
         <Route path="/app" component={AppHome} />
         <Route path="/new" component={PatientForm} />

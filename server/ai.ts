@@ -1,4 +1,4 @@
-import { invokeLLM, type InvokeResult, type Message } from "./_core/llm.js";
+import { invokeLLM, type FileContent, type ImageContent, type InvokeResult, type Message } from "./_core/llm.js";
 import type { Patient, SafetyReport } from "../drizzle/schema.js";
 import { languageName } from "../shared/languages.js";
 
@@ -100,7 +100,7 @@ export type PrescriptionResult = {
   warnings: string[];
 };
 
-const prescriptionSchema = {
+export const prescriptionSchema = {
   type: "object",
   additionalProperties: false,
   required: ["readable", "doctorName", "prescriptionDate", "patientNameOnRx", "medicines", "notes", "warnings"],
@@ -153,16 +153,10 @@ const prescriptionSchema = {
   },
 };
 
-export async function scanPrescription(fileUrl: string, mimeType: string, patient: Patient) {
-  const filePart =
-    mimeType === "application/pdf"
-      ? ({ type: "file_url", file_url: { url: fileUrl, mime_type: "application/pdf" } } as const)
-      : ({ type: "image_url", image_url: { url: fileUrl, detail: "high" } } as const);
-  const result = await structured<PrescriptionResult>(
-    [
-      {
-        role: "system",
-        content: `You are a careful pharmacy assistant reading a doctor's prescription (printed or handwritten, often Indian or international).
+export type PrescriptionAttachment = ImageContent | FileContent;
+
+export function prescriptionSystemPrompt(patient: Pick<Patient, "language">) {
+  return `You are a careful pharmacy assistant reading a doctor's prescription (printed or handwritten, often Indian or international).
 Extract every prescribed medicine. Rules:
 - name: brand or generic exactly as written, corrected for obvious spelling.
 - strength: e.g. "500 mg", "" if not written. form: tablet, capsule, syrup, drops, injection, inhaler, cream, etc.
@@ -175,31 +169,61 @@ Extract every prescribed medicine. Rules:
 - scheduleType: "daily" (default), "interval" for every N days (e.g. alternate days → intervalDays 2), "weekly" for specific weekdays (e.g. "once a week on Sunday" → weekdays [7]; ISO 1=Mon..7=Sun), "as_needed" for SOS/PRN.
 - intervalDays: N for interval schedules, else 1. weekdays: [] unless weekly. maxPerDay: max doses per day for as_needed if stated, else 0.
 - warnings: allergy conflicts with the patient's recorded allergies, duplicate therapy, or illegible items to double-check.
-- readable=false only if this clearly is not a prescription or is illegible. Never invent medicines that are not on the page.${languageRule(patient)}`,
-      },
-      {
-        role: "user",
-        content: [
-          { type: "text", text: `${patientContext(patient)}\n\nRead this prescription.` },
-          filePart,
-        ],
-      },
-    ],
+- readable=false only if this clearly is not a prescription or is illegible. Never invent medicines that are not on the page.${languageRule(patient)}`;
+}
+
+export function buildPrescriptionMessages(patient: Patient, attachment: PrescriptionAttachment): Message[] {
+  return [
+    { role: "system", content: prescriptionSystemPrompt(patient) },
+    {
+      role: "user",
+      content: [
+        { type: "text", text: `${patientContext(patient)}\n\nRead this prescription.` },
+        attachment,
+      ],
+    },
+  ];
+}
+
+/** Text-only harness for labeled evaluation; it does not claim OCR capability. */
+export function buildPrescriptionTextMessages(patient: Patient, transcription: string): Message[] {
+  return [
+    { role: "system", content: prescriptionSystemPrompt(patient) },
+    {
+      role: "user",
+      content: `${patientContext(patient)}\n\nRead this text transcription of a prescription (text-only evaluation; do not infer visual/OCR details):\n${transcription}`,
+    },
+  ];
+}
+
+export function normalizePrescriptionResult(result: PrescriptionResult): PrescriptionResult {
+  return {
+    ...result,
+    medicines: (result.medicines ?? []).map(m => ({
+      ...m,
+      dosePerIntake: m.dosePerIntake > 0 ? m.dosePerIntake : 1,
+      doseUnit: m.doseUnit || "tablet",
+      suggestedTimes: (m.suggestedTimes ?? []).filter(t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)),
+      durationDays: Math.max(0, Math.round(m.durationDays || 0)),
+      scheduleType: ["daily", "interval", "weekly", "as_needed"].includes(m.scheduleType) ? m.scheduleType : "daily",
+      intervalDays: Math.max(1, Math.round(m.intervalDays || 1)),
+      weekdays: (m.weekdays ?? []).map(Number).filter(n => n >= 1 && n <= 7),
+      maxPerDay: Math.max(0, Math.round(m.maxPerDay || 0)),
+    })),
+  };
+}
+
+export async function scanPrescription(fileUrl: string, mimeType: string, patient: Patient) {
+  const filePart =
+    mimeType === "application/pdf"
+      ? ({ type: "file_url", file_url: { url: fileUrl, mime_type: "application/pdf" } } as const)
+      : ({ type: "image_url", image_url: { url: fileUrl, detail: "high" } } as const);
+  const result = await structured<PrescriptionResult>(
+    buildPrescriptionMessages(patient, filePart),
     "prescription",
     prescriptionSchema
   );
-  result.medicines = (result.medicines ?? []).map(m => ({
-    ...m,
-    dosePerIntake: m.dosePerIntake > 0 ? m.dosePerIntake : 1,
-    doseUnit: m.doseUnit || "tablet",
-    suggestedTimes: (m.suggestedTimes ?? []).filter(t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)),
-    durationDays: Math.max(0, Math.round(m.durationDays || 0)),
-    scheduleType: ["daily", "interval", "weekly", "as_needed"].includes(m.scheduleType) ? m.scheduleType : "daily",
-    intervalDays: Math.max(1, Math.round(m.intervalDays || 1)),
-    weekdays: (m.weekdays ?? []).map(Number).filter(n => n >= 1 && n <= 7),
-    maxPerDay: Math.max(0, Math.round(m.maxPerDay || 0)),
-  }));
-  return result;
+  return normalizePrescriptionResult(result);
 }
 
 /* ----------------------------- Medicine scan ---------------------------- */

@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "eval/**/*.ts",
+    "scripts/**/*.ts",
+    "server/**/*.test.ts",
+    "server/**/*.spec.ts",
+    "api/**/*.ts"
+  ],
+  "exclude": ["node_modules", "build", "dist"],
+  "compilerOptions": {
+    "incremental": false,
+    "types": ["node", "vitest/globals"]
+  }
+}

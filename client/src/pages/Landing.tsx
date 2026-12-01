@@ -3,7 +3,14 @@ import { Logo } from "@/components/brand/Logo";
 import { StatusStamp } from "@/components/care/StatusStamp";
 import { Button } from "@/components/ui/button";
 import { startLogin } from "@/const";
-import { ArrowRight, BellRing, MessageCircleHeart, PackageSearch, ScanLine, Share2 } from "lucide-react";
+import {
+  ArrowRight,
+  BellRing,
+  MessageCircleHeart,
+  PackageSearch,
+  ScanLine,
+  Share2,
+} from "lucide-react";
 import { Link } from "wouter";
 
 const HERO = "/images/hero-1.webp";
@@ -75,19 +82,34 @@ export default function Landing() {
         <div className="max-w-xl">
           <div className="eyebrow mb-5">For the people who keep track</div>
           <h1 className="text-[2.6rem] font-medium leading-[1.05] sm:text-6xl">
-            Every dose, <em className="font-normal text-primary">accounted for.</em>
+            Every dose,{" "}
+            <em className="font-normal text-primary">accounted for.</em>
           </h1>
           <p className="mt-6 text-lg leading-relaxed text-ink/75">
-            CareCycle keeps a medicine record for someone you look after. It reads their prescriptions, explains each pill in plain words, reminds you when doses are due, tells the family what was taken or missed, and warns you before the stock runs out.
+            CareCycle keeps a medicine record for someone you look after. It
+            reads their prescriptions, explains each pill in plain words,
+            reminds you when doses are due, tells the family what was taken or
+            missed, and warns you before the stock runs out.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-4">
             {cta}
-            <span className="text-sm text-muted-foreground">Free to start · works on any phone</span>
+            <Button size="lg" variant="outline" asChild>
+              <Link href="/demo">
+                Try the demo <ArrowRight className="h-4 w-4" />
+              </Link>
+            </Button>
+            <span className="text-sm text-muted-foreground">
+              Free to start · works on any phone
+            </span>
           </div>
         </div>
         <div className="relative">
           <div className="rx-label overflow-hidden p-2">
-            <img src={HERO} alt="A dosage ledger, prescription slip and amber medicine bottle on a desk" className="aspect-[4/3] w-full rounded object-cover" />
+            <img
+              src={HERO}
+              alt="A dosage ledger, prescription slip and amber medicine bottle on a desk"
+              className="aspect-[4/3] w-full rounded object-cover"
+            />
           </div>
           {/* Floating dosing card */}
           <div className="rx-label absolute -bottom-8 left-4 w-[17rem] rotate-[-1.5deg] p-4 sm:left-[-2.5rem]">
@@ -98,9 +120,14 @@ export default function Landing() {
                 ["2:00 PM", "Metformin 500 mg", "missed"],
                 ["9:00 PM", "Atorvastatin 10 mg", "upcoming"],
               ].map(([t, n, s]) => (
-                <div key={n} className="flex items-center justify-between gap-3 text-sm">
+                <div
+                  key={n}
+                  className="flex items-center justify-between gap-3 text-sm"
+                >
                   <div>
-                    <div className="font-mono text-[0.7rem] text-muted-foreground">{t}</div>
+                    <div className="font-mono text-[0.7rem] text-muted-foreground">
+                      {t}
+                    </div>
                     <div className="font-medium">{n}</div>
                   </div>
                   <StatusStamp status={s as any} />
@@ -116,18 +143,25 @@ export default function Landing() {
         <div className="container grid gap-12 py-16 lg:grid-cols-[18rem_1fr] lg:py-24">
           <div>
             <div className="eyebrow mb-3">What it handles</div>
-            <h2 className="text-3xl font-medium leading-tight">The paperwork of caring, kept for you.</h2>
+            <h2 className="text-3xl font-medium leading-tight">
+              The paperwork of caring, kept for you.
+            </h2>
           </div>
           <ol className="divide-y divide-border">
             {features.map(f => (
-              <li key={f.no} className="grid gap-4 py-7 first:pt-0 sm:grid-cols-[3.5rem_1fr]">
+              <li
+                key={f.no}
+                className="grid gap-4 py-7 first:pt-0 sm:grid-cols-[3.5rem_1fr]"
+              >
                 <span className="font-mono text-sm text-primary">{f.no}</span>
                 <div>
                   <h3 className="flex items-center gap-2.5 text-xl font-medium">
                     <f.Icon className="h-5 w-5 text-primary" />
                     {f.title}
                   </h3>
-                  <p className="mt-2 max-w-2xl leading-relaxed text-ink/70">{f.body}</p>
+                  <p className="mt-2 max-w-2xl leading-relaxed text-ink/70">
+                    {f.body}
+                  </p>
                 </div>
               </li>
             ))}
@@ -137,18 +171,33 @@ export default function Landing() {
 
       <section className="container grid items-center gap-8 py-16 md:grid-cols-[1fr_auto] lg:py-20">
         <div>
-          <h2 className="text-3xl font-medium">Refills before the strip runs out.</h2>
+          <h2 className="text-3xl font-medium">
+            Refills before the strip runs out.
+          </h2>
           <p className="mt-2 max-w-2xl text-ink/70">
-            Stock goes down each time a dose is logged. CareCycle works out how many days are left and nudges you, and anyone with the status link, before you run short.
+            Stock goes down each time a dose is logged. CareCycle works out how
+            many days are left and nudges you, and anyone with the status link,
+            before you run short.
           </p>
         </div>
-        {cta}
+        <div className="flex flex-wrap gap-3">
+          {cta}
+          <Button variant="outline" asChild>
+            <Link href="/demo">
+              Try the demo <ArrowRight className="h-4 w-4" />
+            </Link>
+          </Button>
+        </div>
       </section>
 
       <footer className="border-t">
         <div className="container flex flex-col gap-2 py-8 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <Logo compact />
-          <p className="max-w-xl">CareCycle helps organise medicines. It does not replace advice from a doctor or pharmacist. In an emergency, call your local emergency number.</p>
+          <p className="max-w-xl">
+            CareCycle helps organise medicines. It does not replace advice from
+            a doctor or pharmacist. In an emergency, call your local emergency
+            number.
+          </p>
         </div>
       </footer>
     </div>
