@@ -19,6 +19,7 @@ import { buildReport } from "./report.js";
 import { previewSafety, refreshSafety, runSafety } from "./safety.js";
 import { storageGetSignedUrl, storagePut } from "./storage.js";
 import { transcribe } from "./voice.js";
+import { wellnessRouter } from "./wellnessRouter.js";
 
 const timeStr = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM");
 const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -105,6 +106,7 @@ async function setSessionCookie(ctx: TrpcContext, userId: number) {
 }
 
 export const appRouter = router({
+  wellness: wellnessRouter,
   auth: router({
     me: publicProcedure.query(({ ctx }) => publicUser(ctx.user)),
     signup: publicProcedure

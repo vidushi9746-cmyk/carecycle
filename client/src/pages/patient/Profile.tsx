@@ -63,7 +63,7 @@ export default function Profile({ patientId }: { patientId: number }) {
         <Members patientId={patientId} />
         {p.role === "owner" && <div className="max-w-2xl rounded-md border border-missed/30 p-5">
           <h2 className="text-lg font-medium">Delete this profile</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Removes all medicines, dose history, scans, chat and the status link for {p.name}. This can't be undone.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Removes all medicines, dose history, scans, chat, wellness history and the status link for {p.name}. This can't be undone.</p>
           <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button variant="outline" className="mt-3 border-missed/40 text-missed hover:text-missed">
@@ -73,7 +73,7 @@ export default function Profile({ patientId }: { patientId: number }) {
             <AlertDialogContent className="bg-card">
               <AlertDialogHeader>
                 <AlertDialogTitle>Delete {p.name}'s profile?</AlertDialogTitle>
-                <AlertDialogDescription>All medicines, history, scans and the caregiver link will be permanently removed.</AlertDialogDescription>
+                <AlertDialogDescription>All medicines, history, scans, wellness records and the caregiver link will be permanently removed.</AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>Cancel</AlertDialogCancel>

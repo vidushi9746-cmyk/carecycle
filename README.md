@@ -16,6 +16,8 @@ CareCycle helps a caregiver run someone else's medicines. It reads prescriptions
 - **Multiple caregivers**: invite family members or a nurse to the same patient.
 - **Doctor report**: printable adherence and medication summary.
 - **8 languages** and an installable PWA.
+- **Wellness recommendations**: source-linked diet, activity and routine suggestions using confirmed profile details, the reviewed medicine cabinet and caregiver-entered history. Each card explains relevance and review cautions; outdated recommendations are hidden.
+- **Long-term patient memory**: editable, dated preferences, mobility notes, clinician instructions (reported, not verified) and goals, plus check-ins and helpful/unsuitable feedback. These records stay private to authenticated caregivers and off public status links.
 
 ## Tech stack
 
@@ -61,6 +63,16 @@ Missed-dose alerts, refill nudges and device push reminders are produced by `GET
 - **Free alternative**: a [cron-job.org](https://cron-job.org) job every 5 minutes calling `https://<your-app>.vercel.app/api/cron/sweep?key=<CRON_SECRET>`.
 
 While the app is open, the browser also shows due-dose reminders by itself.
+
+## Wellness and memory
+
+Open a patient and choose **Wellness**. Add preferences, mobility limits and clinician instructions under **What CareCycle remembers**. Record a check-in, enable personalization consent with the person's permission, and choose **Generate recommendations**.
+
+Without `AI_API_KEY`, guided mode uses a curated NHS/FDA/NIDDK catalog with conservative safety rules. With a configured key, the AI ranks eligible cards using the recorded context and feedback; it cannot invent recommendation text or change treatment. The assistant also receives consented saved memory beyond its recent chat window. Source cards are currently in English.
+
+This is contextual personalization, **not a trained or clinically validated ML model**. Do not infer diagnoses from prescriptions, change medication doses, add supplements or override clinician restrictions. Check-ins are not emergency/symptom monitoring. Memory can be edited/deleted and wellness history cleared; deleting wellness history does not delete medicines or existing chat. Turning consent off stops new use of saved wellness context, not data already sent to a provider.
+
+Editing/deleting memories, deleting check-ins, changing relevant patient or medication details, or turning consent off removes saved recommendation plans and their feedback so old facts do not remain in those snapshots. Generate fresh recommendations after changes. Routine stock updates do not invalidate plans. When a new plan replaces an old one, its personalized text is retired while preference feedback is retained.
 
 ## Local development
 

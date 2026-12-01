@@ -282,3 +282,48 @@ export const files = mysqlTable("files", {
   size: int("size").notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
+
+/** Wellness context is opt-in and private to the patient's authenticated caregivers. */
+export const wellnessProfiles = mysqlTable("wellness_profiles", {
+  patientId: int("patientId").primaryKey().references(() => patients.id, { onDelete: "cascade" }),
+  consent: boolean("consent").notNull().default(false),
+  updatedAt: timestamp("updatedAt").defaultNow().$onUpdate(() => new Date()).notNull(),
+});
+export const wellnessMemories = mysqlTable("wellness_memories", {
+  id: serial("id").primaryKey(),
+  patientId: int("patientId").notNull().references(() => patients.id, { onDelete: "cascade" }),
+  category: varchar("category", { length: 32 }).$type<import("../shared/wellness.js").MemoryInput["category"]>().notNull(),
+  content: text("content").notNull(),
+  source: varchar("source", { length: 20 }).$type<import("../shared/wellness.js").MemoryInput["source"]>().notNull(),
+  version: int("version").notNull().default(1),
+  createdByUserId: int("createdByUserId").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().$onUpdate(() => new Date()).notNull(),
+}, t => [index("wellness_memory_patient_idx").on(t.patientId)]);
+export const wellnessCheckIns = mysqlTable("wellness_check_ins", {
+  id: serial("id").primaryKey(),
+  patientId: int("patientId").notNull().references(() => patients.id, { onDelete: "cascade" }),
+  note: text("note").notNull(),
+  feeling: varchar("feeling", { length: 16 }).$type<import("../shared/wellness.js").CheckInInput["feeling"]>().notNull(),
+  activityMinutes: int("activityMinutes"),
+  createdByUserId: int("createdByUserId").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, t => [index("wellness_checkin_patient_idx").on(t.patientId, t.createdAt)]);
+export const wellnessPlans = mysqlTable("wellness_plans", {
+  id: serial("id").primaryKey(),
+  patientId: int("patientId").notNull().references(() => patients.id, { onDelete: "cascade" }),
+  inputHash: varchar("inputHash", { length: 64 }).notNull(),
+  plan: json("plan").$type<import("../shared/wellness.js").WellnessPlan>().notNull(),
+  mode: varchar("mode", { length: 12 }).$type<"ai" | "guided">().notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, t => [index("wellness_plan_patient_idx").on(t.patientId, t.createdAt)]);
+export const wellnessFeedback = mysqlTable("wellness_feedback", {
+  id: serial("id").primaryKey(),
+  patientId: int("patientId").notNull().references(() => patients.id, { onDelete: "cascade" }),
+  planId: int("planId").notNull().references(() => wellnessPlans.id, { onDelete: "cascade" }),
+  suggestionId: varchar("suggestionId", { length: 64 }).notNull(),
+  userId: int("userId").notNull(),
+  rating: varchar("rating", { length: 20 }).$type<"helpful" | "not_suitable">().notNull(),
+  reason: text("reason"),
+  createdAt: timestamp("createdAt").defaultNow().$onUpdate(() => new Date()).notNull(),
+}, t => [uniqueIndex("wellness_feedback_unique").on(t.planId, t.suggestionId, t.userId), index("wellness_feedback_patient_idx").on(t.patientId)]);

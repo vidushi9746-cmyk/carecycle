@@ -27,3 +27,12 @@ Note: Caregiver Alerts push messages go to the project owner's Manus notificatio
 - [x] **Multiple languages** — Per-person language. Medicine explanations, scan explanations and assistant replies use that language; the caregiver status link is translated and has a language switcher (English, Hindi, Bengali, Tamil, Telugu, Marathi, Spanish, French).
 - [x] **Voice input for the assistant** — Tap the mic, speak ("I took my morning pills"), and the transcription is sent to the assistant, which acts on it.
 - [x] **Caregiver acknowledgement** — On the shared status link, a missed dose has "I'm handling this" where a caregiver leaves their name and an optional note; the acknowledgement shows on the status link and in the app so others don't double up.
+
+## Wellness and long-term memory (approved 2026-12-01)
+
+- [x] **Personalized recommendations** — Add a Wellness tab with diet and suitable activity suggestions based on confirmed conditions, medicines, allergies, food preferences, mobility and clinician restrictions. Every suggestion explains why, cites reliable guidance and identifies clinician review where needed. Never infer a diagnosis from a drug or change treatment. Guided fallback is clearly distinguished from AI personalization; updated context flags stale plans.
+- [x] **Editable patient memory** — Dated, sourced patient-specific memory persists across sessions, stays separate for each patient, and is editable/deletable. AI guesses are not stored as facts. Memory stays off public status links. Explicit consent controls use of memory/check-ins by the configured AI provider and assistant.
+- [x] **Check-ins and feedback** — Caregivers can record and delete check-ins and rate suggestions helpful or unsuitable with an optional reason. Later suggestions use that feedback without claiming improved clinical outcomes. Clear-history controls remove wellness records and derived snapshots.
+- [ ] **Vercel delivery** — Implement/migrate on the `vercel` branch only, leave the Manus app untouched, run types/tests/build and patient-isolation checks against throwaway data, perform a read-only validation review, push to GitHub and confirm the production Vercel deployment.
+
+Evidence: patient-scoped tRPC procedures and persistence verified against isolated local Postgres; catalog/source, consent, privacy, deletion, feedback and AI-ranking fallback tests pass. TypeScript, frontend build and API bundling pass. Read-only implementation review completed; its snapshot invalidation, prompt separation and pending-action findings were corrected.

@@ -16,6 +16,7 @@ const Adherence = lazy(() => import("./patient/Adherence"));
 const Share = lazy(() => import("./patient/Share"));
 const Profile = lazy(() => import("./patient/Profile"));
 const Report = lazy(() => import("./patient/Report"));
+const Wellness = lazy(() => import("./patient/Wellness"));
 
 const sections: Record<string, React.ComponentType<{ patientId: number; sub?: string }>> = {
   "": Today,
@@ -24,6 +25,7 @@ const sections: Record<string, React.ComponentType<{ patientId: number; sub?: st
   scans: ScanDetail,
   assistant: Assistant,
   adherence: Adherence,
+  wellness: Wellness,
   share: Share,
   profile: Profile,
   report: Report,
